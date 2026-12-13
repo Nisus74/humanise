@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
 let fixtureRoot;
 let installedPackage;
 let installedCli;
@@ -85,7 +86,7 @@ before(() => {
   assertSuccess(pack, "npm pack");
 
   const archives = readdirSync(packDirectory).filter((file) => file.endsWith(".tgz"));
-  assert.deepEqual(archives, ["humanise-1.0.0.tgz"]);
+  assert.deepEqual(archives, [`humanise-${VERSION}.tgz`]);
 
   const install = run(
     "npm",
@@ -115,7 +116,7 @@ after(() => {
 test("the npm tarball contains the named skill and no private profile state", () => {
   const pkg = JSON.parse(readFileSync(join(installedPackage, "package.json"), "utf8"));
   assert.equal(pkg.name, "humanise");
-  assert.equal(pkg.version, "1.0.0");
+  assert.equal(pkg.version, VERSION);
   assert.equal(existsSync(join(installedPackage, "skill")), false);
   assertInstalledSkill(join(installedPackage, "dist", "humanise"));
   assertNoPrivateState(installedPackage);

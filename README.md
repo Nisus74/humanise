@@ -1,6 +1,6 @@
 # humanise
 
-[![version](https://img.shields.io/badge/version-1.1.0)](https://github.com/Nisus74/humanise/releases) <!-- x-release-please-version -->
+[![version](https://img.shields.io/badge/version-1.1.0-E9764A)](https://github.com/Nisus74/humanise/releases) <!-- x-release-please-version -->
 [![license](https://img.shields.io/badge/license-MIT-68B42E)](LICENSE)
 [![CI](https://github.com/Nisus74/humanise/actions/workflows/ci.yml/badge.svg)](https://github.com/Nisus74/humanise/actions/workflows/ci.yml)
 
