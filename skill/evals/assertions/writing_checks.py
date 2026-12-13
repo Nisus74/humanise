@@ -7,10 +7,10 @@ the live workflow (SKILL.md Step 3) as the automated mechanical sweep, pass one.
 June 2026 revisions:
 - 'endeavour' removed from the AusE marker list (it's severity-1 slop; being
   Australian doesn't rescue it).
-- severity-2/3 pass threshold tightened to <= 2, matching the fingerprint table.
+- severity-2/3 pass threshold tightened to <= 2 (the engine's default budget).
 - curly-quote check is medium-aware: in docx, curly is the human default and
   only mixing curly with straight fails.
-- New checks: I/This sentence openers (hard fail in formal channels only),
+- New checks: I/This sentence openers (advisory; hard only when a profile bans them),
   sentence-length profile (runs of 3 similar-length sentences), paragraph-shape
   variance (advisory), and the spaced-hyphen dash substitute.
 """
@@ -1484,7 +1484,7 @@ def severity_2_3_slop_count(draft):
     total = sum(found.values())
     return {
         "count": total,
-        "pass": total <= 2,  # fingerprint budget: 0-2 per piece
+        "pass": total <= 2,  # engine default budget: 0-2 per piece
         "found": dict(found),
         "details": f"Sev 2-3 slop count: {total}",
     }
@@ -1507,14 +1507,25 @@ def slop_opener_check(draft):
     }
 
 
-def i_this_openers(draft, formal=False):
+# Opener policy. Some profiles ban sentences that open with "I" or "This" in
+# formal channels (cover letters, formal external email). That is a voice choice,
+# not an AI tell, so by default the check reports the count and stays advisory.
+# A profile with the ban runs with opener_policy="ban" (CLI: --openers=ban) and
+# gets the hard check back, in formal channels only.
+OPENER_POLICIES = (None, "ban")
+
+
+def i_this_openers(draft, formal=False, opener_policy=None):
     """Count sentences opening with 'I' or 'This'.
 
-    Per the fingerprint's absolute rules 1 and 2, the ban is scoped to FORMAL
-    channels (cover letters, formal external email). Elsewhere these openers are
-    natural and restructuring every one becomes its own tic, so the check is
-    advisory outside formal channels.
+    Some profiles ban these openers in formal channels (cover letters, formal
+    external email). That is a voice choice, not an AI tell, so the engine
+    always reports the count and gates only when opener_policy="ban", and then
+    only in formal channels. Elsewhere these openers are natural and
+    restructuring every one becomes its own tic, so the check stays advisory.
     """
+    if opener_policy not in OPENER_POLICIES:
+        raise ValueError(f"unknown opener_policy {opener_policy!r}; use None or 'ban'")
     count_i = 0
     count_this = 0
     for s in _sentences(draft):
@@ -1523,23 +1534,31 @@ def i_this_openers(draft, formal=False):
         elif re.match(r"^This\b", s):
             count_this += 1
     total = count_i + count_this
+    hard = formal and opener_policy == "ban"
+    if hard:
+        suffix = ""
+    elif formal:
+        suffix = (
+            " (advisory: a profile banning these openers in formal channels "
+            "should run with --openers=ban)"
+        )
+    else:
+        suffix = " (advisory: not a formal channel)"
     return {
         "count": total,
         "i_openers": count_i,
         "this_openers": count_this,
         "formal_channel": formal,
-        "pass": (total == 0) if formal else True,
-        "advisory": not formal,
-        "details": (
-            f"{count_i} 'I' opener(s), {count_this} 'This' opener(s)"
-            + ("" if formal else " (advisory: not a formal channel)")
-        ),
+        "opener_policy": opener_policy,
+        "pass": (total == 0) if hard else True,
+        "advisory": not hard,
+        "details": f"{count_i} 'I' opener(s), {count_this} 'This' opener(s)" + suffix,
     }
 
 
 def sentence_length_profile(draft):
     """Burstiness tripwire: runs of 3+ consecutive sentences within 5 words of
-    each other in length. Also reports the range for the fingerprint targets
+    each other in length. Also reports the range for the engine's default targets
     (3x ratio, one sentence under 8 words, one over 20) without failing on them;
     those are tripwires, not quotas."""
     lengths = [len(s.split()) for s in _sentences(draft)]
@@ -2178,12 +2197,13 @@ def all_checks(
     baseline=None,
     style_guide=None,
     dash_policy=None,
+    opener_policy=None,
 ):
     """Run every check. Returns a dict of results.
 
     medium: 'plain' (Slack/email/markdown) or 'docx' (word-processed deliverable).
-    formal: True for cover letters and formal external email, where the I/This
-    opener ban is hard rather than advisory.
+    formal: True for cover letters and formal external email. It only changes
+    the I/This opener check when opener_policy="ban" (see below).
     baseline: an optional voiceprint baseline ({"samples", "features"}). When given,
     an advisory `voiceprint_distance` block is added; omitted by default so existing
     callers and the example evals are unaffected.
@@ -2198,8 +2218,14 @@ def all_checks(
     spaced hyphen dash fails) for a profile that bans dashes, and wins over
     google mode's allowance for unspaced em dashes. Under style_guide="google"
     with no policy the Google rules apply unchanged.
+    opener_policy: None (default) or "ban". By default the I/This opener check
+    reports its count on the advisory rail, whatever the channel. "ban" makes it
+    a hard check in formal channels (formal=True) for a profile that bans those
+    openers there; outside formal channels it stays advisory.
     """
     mode = _dash_mode(style_guide, dash_policy)  # raises on an unknown policy
+    if opener_policy not in OPENER_POLICIES:
+        raise ValueError(f"unknown opener_policy {opener_policy!r}; use None or 'ban'")
     draft = strip_sweep_ignore(draft)
     draft = _strip_code_spans(draft)
     # Scan the five binary-contrast regexes once and share with both views.
@@ -2216,7 +2242,7 @@ def all_checks(
         "severity_1_slop": severity_1_slop_count(draft),
         "severity_2_3_slop": severity_2_3_slop_count(draft),
         "slop_opener": slop_opener_check(draft),
-        "i_this_openers": i_this_openers(draft, formal=formal),
+        "i_this_openers": i_this_openers(draft, formal=formal, opener_policy=opener_policy),
         "ause_visible": ause_count(draft),
         "contractions": contraction_types(draft),
         "word_count": word_count(draft),
@@ -2329,7 +2355,7 @@ if __name__ == "__main__":
 
     USAGE = (
         "Usage: python writing_checks.py <draft_file> [audience_tag] [medium] "
-        "[formal] [style] [--style=google] [--dashes=ban]"
+        "[formal] [style] [--style=google] [--dashes=ban] [--openers=ban]"
     )
     # `--` flags may appear anywhere; strip them out before the positional parse.
     argv = sys.argv[1:]
@@ -2337,12 +2363,15 @@ if __name__ == "__main__":
     positional = [a for a in argv if not a.startswith("--")]
     flag_style = ""
     dash_policy = None
+    opener_policy = None
     for flag in flags:
         name, _, value = flag.partition("=")
         if name == "--style" and value in ("", "google"):
             flag_style = value
         elif name == "--dashes" and value == "ban":
             dash_policy = "ban"
+        elif name == "--openers" and value == "ban":
+            opener_policy = "ban"
         else:
             print(f"Unknown or invalid option: {flag}\n{USAGE}", file=sys.stderr)
             sys.exit(2)
@@ -2369,5 +2398,6 @@ if __name__ == "__main__":
         formal=formal,
         style_guide=style or None,
         dash_policy=dash_policy,
+        opener_policy=opener_policy,
     )
     print(json_lib.dumps(results, indent=2, default=str))

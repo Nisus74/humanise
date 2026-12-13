@@ -2,6 +2,28 @@
 
 Auditable lineage of engine changes, per `evals/self-harness-loop.md`. Each entry names the target, surface, evidence, and eval result. Newest first.
 
+## 2026-12-13: I/This opener rule moved to the profile
+
+**Target:** `i_this_openers` hard-failed any sentence opening with "I" or "This" in a formal channel
+for every user, and its docstring cited one person's absolute rules. An opener habit belongs to the
+voice and says nothing about who wrote a draft, so the engine was enforcing a soul rule. **Surface:** `writing_checks.py`:
+new `opener_policy` on `all_checks()` (`OPENER_POLICIES = (None, "ban")`, unknown values raise) and
+`--openers=ban` on the script; by default the check reports the count and stays advisory everywhere;
+`ban` restores the hard check in formal channels only. Module notes and comments that called the
+engine's budgets "the fingerprint" reworded. `cli.js detect`: `--openers=` passes through, and a new
+`--formal` flag fills the formal slot the CLI previously left empty (without it `--openers=ban` could
+not take effect from the terminal). `selftest.py`: opener tests for both policies, a ValueError guard,
+CLI subprocess tests, and the long-form fixture moved from a pathology-lab setting to retail with
+structure unchanged. `SKILL.md`, `commands/check.md`, `agents/eval-generator.md`,
+`profile.template/absolute-rules.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md` and `docs/`
+document the flags. `capture_edit.py` unchanged: it never passed `formal`, so the check never fired
+there before or after. **Evidence:** found while auditing the de-personalisation; the user approved
+making the rule profile-controlled. **Result:** `npm test` green. Gate row 2 (a rail change on an
+existing hard check), met by construction: every eval assertion on this check reads
+`i_this_opener_count`, not `pass` or `_summary.failed`, and the example profile only asks for
+restraint, so eval generation is unchanged. A profile whose absolute rules ban these openers keeps
+the old behaviour by passing `formal --openers=ban`.
+
 ## 2026-12-13: audience and channel guidance, engine de-personalised
 
 **Target:** the channel, tone and audience references still carried the original author's soul (a

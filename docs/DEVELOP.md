@@ -66,7 +66,7 @@ The subagents this loop spawns (the generator, the blind judge, the proposer) ar
 ```
 npx humanise install --provider=<name> [--global|--project]
 npx humanise doctor --provider=<name> [--global|--project]
-npx humanise detect <file> [dialect] [medium] [--style=google] [--dashes=ban]
+npx humanise detect <file> [dialect] [medium] [--formal] [--style=google] [--dashes=ban] [--openers=ban]
 npx humanise voiceprint <file>          # score a draft against your voice; --build builds the baseline
 npx humanise voiceprint --status        # per-channel corpus counts, pairwise-test eligibility, baseline freshness
 npx humanise init [--provider=<name>] [--global|--project]

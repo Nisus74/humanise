@@ -80,11 +80,11 @@ ANON_CLEAN = (
 # against the engine false-firing on length (long-form is where it broke worst).
 LONG_FORM = """## Where the quarter landed
 
-We closed the quarter at 12 pilot sites, up from 8 in March. The two we lost were always marginal: one never got past procurement, and the other changed its lab manager twice. We'd rather report the real number than the flattering one. Revenue held at $1.4M annualised, which is roughly flat, and that's fine for a quarter where we prioritised the audit layer.
+We closed the quarter at 12 pilot stores, up from 8 in March. The two we lost were always marginal: one never got past procurement, and the other changed its store manager twice. We'd rather report the real number than the flattering one. Revenue held at $1.4M annualised, which is roughly flat, and that's fine for a quarter where we prioritised the inventory layer.
 
 ## What we built
 
-The audit layer took longer than we'd planned. Traceability is the hard part in regulated work, and we'd rather get it right once than patch it for a year. It's done now. Every sample carries a signed chain from intake to result, and the lab managers have stopped chasing failed runs by hand. Support tickets about provenance dropped from 40 a week to 6, and the team has recognised the difference. We also cut median onboarding for a new site from 18 days to 9, mostly by scripting the steps the team used to run by hand. It's unglamorous work, and it's the kind that compounds over a year.
+The inventory layer took longer than we'd planned. Traceability is the hard part in retail work, and we'd rather get it right once than patch it for a year. It's done now. Every pallet carries a signed chain from delivery to shelf, and the store managers have stopped chasing missing stock by hand. Support tickets about stock counts dropped from 40 a week to 6, and the team has recognised the difference. We also cut median onboarding for a new store from 18 days to 9, mostly by scripting the steps the team used to run by hand. It's unglamorous work, and it's the kind that compounds over a year.
 
 ## The risk we're watching
 
@@ -92,7 +92,7 @@ Cash. We've got nine months of runway at the current burn, and the next raise de
 
 ## What we need from the board
 
-Two things. An introduction to anyone running a pathology network in California, because that's where the next three pilots should come from. And a decision on the hire we flagged last month: a regulatory lead, full time, or we keep renting that expertise at twice the cost. My view is that we hire. The work isn't slowing down, and renting it has already cost us two slipped deadlines. One more thing for the minutes: we'd like sign-off to move the Melbourne lab onto the new chain in November, ahead of the others, because it's the site most ready for it."""
+Two things. An introduction to anyone running a grocery chain in California, because that's where the next three pilots should come from. And a decision on the hire we flagged last month: a logistics lead, full time, or we keep renting that expertise at twice the cost. My view is that we hire. The work isn't slowing down, and renting it has already cost us two slipped deadlines. One more thing for the minutes: we'd like sign-off to move the Melbourne store onto the new chain in November, ahead of the others, because it's the store most ready for it."""
 
 FAILURES = []
 
@@ -444,7 +444,7 @@ def main():
         "google mode keeps the hard spaced-hyphen check",
     )
 
-    print("== CLI flags on writing_checks.py (--dashes=ban, --style=google) ==")
+    print("== CLI flags on writing_checks.py (--dashes=ban, --openers=ban, --style=google) ==")
     with tempfile.TemporaryDirectory() as tmp:
         draft_file = Path(tmp) / "draft.md"
         draft_file.write_text(f"A single {EM} dash in a short note.\n", encoding="utf-8")
@@ -471,6 +471,36 @@ def main():
         check(rc == 0 and "google_please" in gslot, "CLI 'google' in the formal slot still maps to the style")
         rc, err = run_cli("aus", "--dashes=allow")
         check(rc == 2 and "Usage" in err, "CLI rejects an unknown --dashes value with the usage line")
+
+        opener_file = Path(tmp) / "openers.md"
+        opener_file.write_text("I led the team. This mattered.\n", encoding="utf-8")
+
+        def run_opener_cli(*extra):
+            out = subprocess.run(
+                [sys.executable, script, str(opener_file), *extra],
+                capture_output=True, text=True,
+            )
+            return out.returncode, (json.loads(out.stdout) if out.returncode == 0 else out.stderr)
+
+        rc, dflt = run_opener_cli("aus", "plain", "formal")
+        check(
+            rc == 0 and dflt["i_this_openers"]["advisory"] and "i_this_openers" not in dflt["_summary"]["failed"],
+            "CLI default: a formal-channel I/This opener is advisory",
+        )
+        rc, banned = run_opener_cli("aus", "plain", "formal", "--openers=ban")
+        check(
+            rc == 0 and not banned["i_this_openers"]["pass"] and "i_this_openers" in banned["_summary"]["failed"],
+            "CLI --openers=ban fails a formal-channel I/This opener",
+        )
+        rc, banned = run_opener_cli("--openers=ban", "aus", "plain", "formal")
+        check(rc == 0 and not banned["i_this_openers"]["pass"], "CLI --openers=ban before the positionals also parses")
+        rc, casual = run_opener_cli("aus", "plain", "--openers=ban")
+        check(
+            rc == 0 and casual["i_this_openers"]["advisory"] and casual["i_this_openers"]["count"] == 2,
+            "CLI --openers=ban without a formal channel stays advisory and still counts",
+        )
+        rc, err = run_opener_cli("aus", "--openers=allow")
+        check(rc == 2 and "Usage" in err, "CLI rejects an unknown --openers value with the usage line")
 
     print("== Google Developer Documentation Style Guide overlay (style_guide='google') ==")
     eg = all_checks(
@@ -913,13 +943,46 @@ def main():
     )
 
     print("== formal channel + docx medium coverage ==")
-    formal_open = all_checks("I am writing to express my interest. I have led three teams.", "aus", formal=True)
-    check(not formal_open["i_this_openers"]["pass"], "I/This opener hard-fails in a formal channel")
+    opener_draft = "I am writing to express my interest. I have led three teams."
+    formal_open = all_checks(opener_draft, "aus", formal=True)
+    check(
+        formal_open["i_this_openers"]["pass"] and formal_open["i_this_openers"]["advisory"],
+        "I/This opener is advisory by default, even in a formal channel",
+    )
+    check("i_this_openers" not in formal_open["_summary"]["failed"], "a default formal-channel I/This opener is not in _summary.failed")
+    check(
+        formal_open["i_this_openers"]["count"] == 2 and "--openers=ban" in formal_open["i_this_openers"]["details"],
+        "the default formal-channel result still reports the count and names --openers=ban",
+    )
+    banned_open = all_checks(opener_draft, "aus", formal=True, opener_policy="ban")
+    check(
+        not banned_open["i_this_openers"]["pass"] and not banned_open["i_this_openers"].get("advisory"),
+        "opener_policy='ban' hard-fails an I/This opener in a formal channel",
+    )
+    check("i_this_openers" in banned_open["_summary"]["failed"], "a banned formal-channel I/This opener lands in _summary.failed")
+    check(
+        banned_open["i_this_openers"]["count"] == 2 and banned_open["i_this_openers"]["opener_policy"] == "ban",
+        "the banned result reports the count and the policy",
+    )
     casual_open = all_checks("I shipped it on Friday. I will follow up Monday.", "aus", formal=False)
     check(
         casual_open["i_this_openers"]["pass"] and casual_open["i_this_openers"]["advisory"],
         "I/This opener is advisory outside formal channels",
     )
+    casual_banned = all_checks("I shipped it on Friday. I will follow up Monday.", "aus", formal=False, opener_policy="ban")
+    check(
+        casual_banned["i_this_openers"]["pass"]
+        and casual_banned["i_this_openers"]["advisory"]
+        and casual_banned["i_this_openers"]["count"] == 2
+        and "i_this_openers" not in casual_banned["_summary"]["failed"],
+        "opener_policy='ban' stays advisory outside formal channels and still counts",
+    )
+    try:
+        all_checks(opener_draft, "aus", formal=True, opener_policy="allow")
+        bad_opener_policy = False
+    except ValueError:
+        bad_opener_policy = True
+    check(bad_opener_policy, "an unknown opener_policy raises ValueError")
     curly = "The team said “ship it” and we did."
     check(all_checks(curly, "aus", medium="docx")["curly_quotes"]["pass"], "docx medium accepts curly quotes (human default)")
     check(not all_checks(curly, "aus", medium="plain")["curly_quotes"]["pass"], "plain medium flags curly quotes")

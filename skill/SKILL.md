@@ -177,13 +177,16 @@ Surface similarity without those decisions is imitation, not voice.
 **Mechanical last.** Run the checker on substantial prose:
 
 ```sh
-python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style] [--dashes=ban]
+python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style] [--dashes=ban] [--openers=ban]
 ```
 
 `style` is `google` for documentation deliverables following the Google Developer
 Documentation Style Guide; see `references/technical-writing.md` and
 `references/google-style-guide.md`. Omit it for everything else. Pass `--dashes=ban` when the
 user's absolute rules ban dashes; without it, dash counts are advisory and flag only overuse.
+Pass `--openers=ban` with `formal` when the user's absolute rules ban "I" or "This" sentence
+openers in formal channels (cover letters, formal external email); without it the opener count is
+advisory, since opener habits belong to the voice.
 
 Fix hard failures. Treat numeric and stylistic signals as prompts for review, never quotas. Act on
 clusters: one instance of a tell rarely justifies a rewrite. The exception is leftovers
