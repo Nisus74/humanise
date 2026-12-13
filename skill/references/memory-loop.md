@@ -31,7 +31,7 @@ type: feedback
 Examples of what to save:
 
 - "the user cuts 'lean into' every time it appears, even though the slop dictionary has it as severity 2. Treat as severity 1 for their writing." (correction)
-- "the user kept the opening 'Last Friday the pilot site asked', a specific-moment opener they accepted without revision on an investor update." (validated judgement call)
+- "the user kept the opening 'Last Friday the Brisbane depot asked', a specific-moment opener they accepted without revision on an investor update." (validated judgement call)
 - "For Slack messages under 30 words, the user wants no sign-off at all, not even 'thanks'." (behavioural preference)
 
 ### 2. `user_voice_<facet>.md`: voice fingerprint updates

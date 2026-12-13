@@ -25,13 +25,13 @@ human judgement is genuinely missing or whether the piece is appropriately short
 
 "We reduced latency from 840ms to 120ms" beats "We dramatically reduced latency." The number does the work.
 
-When you don't have a number, use a specific example instead. "The calibration takes the time it takes to make a coffee" beats "The calibration is quick."
+When you don't have a number, use a specific example instead. "The deploy takes the time it takes to make a coffee" beats "The deploy is quick."
 
 Self-check: does every claim carry a number, a name, or a concrete example, or is it an abstraction with nothing to hold? Signal: `specificity_density` (advisory). Do not pad with fake numbers to clear it; that is the manufactured-precision tell.
 
 ### Named things beat generic things
 
-"We shipped the a hospital network pilot" beats "We shipped our first pilot." "My co-founder Nick" beats "a senior colleague." Names carry weight.
+"We shipped the Larkspur Council pilot" beats "We shipped our first pilot." "My colleague Priya" beats "a senior colleague." Names carry weight.
 
 Exception: use names only when you'd say them out loud. If the user wouldn't mention the person by name in conversation, don't force it in writing.
 
@@ -77,7 +77,7 @@ A one-sentence paragraph placed at a rhetorical peak works. Don't overuse. Maybe
 
 ### Parenthetical aside in the user's voice
 
-"We'd built this in three weeks (which is roughly three weeks longer than we'd planned) and the tests were passing." The aside adds texture. It's a the user-characteristic move.
+"We'd built this in three weeks (which is roughly three weeks longer than we'd planned) and the tests were passing." The aside adds texture, and it's a move people make when they talk.
 
 ### Dropped subjects and implied connectives in casual contexts
 
@@ -89,13 +89,13 @@ Slack, internal email: "Think we should push to Monday" (not "I think we should 
 
 ### Specific moment
 
-"Last Friday the RPA pilot site asked if our calibration service could handle 400 samples an hour. We said yes. Then we hung up the phone and started building."
+"Last Friday the Brisbane depot asked if our routing service could handle 400 deliveries an hour. We said yes. Then we hung up the phone and started building."
 
 ### Direct claim
 
 "The standard advice on startup hiring is wrong. Here's what I've seen actually work."
 
-(Note: "Here's what I've seen actually work" is borderline because "Here's what" is a throat-clearer pattern. the user's version works because it's tied to specific experience; the abstract version is what to avoid.)
+(Note: "Here's what I've seen actually work" is borderline because "Here's what" is a throat-clearer pattern. The user's version works because it's tied to specific experience; the abstract version is what to avoid.)
 
 ### Observation from the inside
 
@@ -103,7 +103,7 @@ Slack, internal email: "Think we should push to Monday" (not "I think we should 
 
 ### Question that forces a specific answer
 
-"How do you get a pathology lab to adopt new software when the lab manager has been using the same LIMS for 15 years?"
+"How do you get an accounting firm to adopt new software when the office manager has been using the same spreadsheet template for 15 years?"
 
 Not: "Have you ever wondered about adoption challenges?"
 
@@ -113,15 +113,15 @@ Not: "Have you ever wondered about adoption challenges?"
 
 ### Specific forward-looking claim
 
-"Next quarter we'll know whether the calibration-service split was worth it. If latency goes below 200ms end-to-end, yes. If not, we roll back."
+"Next quarter we'll know whether the checkout-service split was worth it. If latency goes below 200ms end-to-end, yes. If not, we roll back."
 
 ### Concrete ask
 
-"If you know anyone running a pathology lab in California with more than 500 tests a day, I'd love an intro."
+"If you know anyone running a dental clinic group in Ohio with more than 500 appointments a day, I'd love an intro."
 
 ### Landing on a number or fact
 
-"Three years in, we're at 12 pilot sites, 1.8M samples processed, and zero compliance incidents. That's the base we build on."
+"Three years in, we're at 12 stores, 1.8M orders processed, and zero payment incidents. That's the base we build on."
 
 ### Honest uncertainty
 
@@ -155,43 +155,19 @@ Self-check: does the piece open on an abstract general claim and then reach for 
 
 Self-check: would a plain "is" or "has" carry this sentence? Then use it. Signal: `copula_ratio` (advisory).
 
----
+### What reads as human, by the evidence
 
-## Voice moves specific to the user
+Wikipedia's "Signs of AI writing" (December 2026) lists features that are more common in human prose than in AI prose. They are useful as a check against over-correcting:
 
-Evidence base: the fingerprint synthesis (email and cover letters), their preferences statement, and the chat corpus (`profile/sample-chat-*.md`, June 2026). Channel-specific moves get added as the formal corpus grows.
+- Simple "is" and "has" ("there is a", "it has a").
+- Plain verbs: wrote, moved, used, tried, died, rather than authored, relocated, utilised, attempted, passed away.
+- Definitive claims and superlatives the writer can back: "the only", "the first", "one of the best". AI text tends to avoid them.
+- Ordinary qualifiers and intensifiers: "very", "perhaps", "tends to".
+- The odd wordy phrase: "as a result of", "in order to", "the fact that".
 
-### Plain criticism vocabulary
+humanizer v4 adds the details a model wouldn't invent: an oddly specific aside, a feeling left unresolved, slang tied to a time and place, a self-correction mid-thought.
 
-When judging work in internal channels, the user's register is colloquial and blunt: "blah", "generic", "junk", "not authentic", "reads like a book report". Internal assessments can use that register. Don't dress criticism in formal language they wouldn't use; the formality is its own tell.
-
-### Forward-motion closings
-
-His warm closes are next steps, not sentiment: "Once we get it ironed out, we can update the strategy document." Praise is brief and chained to the next ask ("this is great, what do you need to do hit 100%?"). Don't pad endings with gratitude theatre.
-
-### Audience named inside the ask
-
-They calibrate explicitly to a named reader ("she is not technical and really doesn't know what a prompt is"). Writing that's theirs tends to show its awareness of who's reading without announcing it.
-
-### Direct over indirect
-
-the user prefers saying the thing directly. "I'd cut that section" beats "You might consider whether that section is necessary."
-
-### Lean on frameworks without citing them
-
-the user draws on Lean Startup, Continuous Discovery, Trusted Advisor. The frameworks inform their thinking; they rarely name-drop them. If they are making a build-measure-learn argument, they say "test it cheaply first and see what happens" rather than "applying the build-measure-learn loop here."
-
-### Ship, learn, iterate
-
-His operating mode. Writing reflects this: draft → critique → revise, not draft → polish → polish.
-
-### Technical fluency without jargon parade
-
-the user understands the edge-platform, IoT, and compliance tech. His writing shows this through specifics (ISO 15189, CFR Part 11, NATA) rather than through jargon density. If a technical term is load-bearing, it's there; if it's showing off, it's not.
-
-### Compliance and regulatory as serious, not scary
-
-In writing for pathology or healthcare audiences, the user treats compliance as a real constraint to design around, not as a bureaucratic obstacle. The tone reflects this: regulated is how the work gets done, not a problem to overcome.
+Self-check: has the edit stripped out one of these to make the draft "cleaner"? Put it back if the user wrote it.
 
 ---
 
@@ -200,6 +176,6 @@ In writing for pathology or healthcare audiences, the user treats compliance as 
 When a draft feels anonymous, use this file to name the missing decision. Do not add a move solely
 because it is listed here.
 
-Over time, the patterns specific to the user (the last section above) get more weight as the voice corpus fleshes out their actual habits. A generic "specific numbers beat adjectives" is universally true. A specific "the user opens investor updates with the biggest number from the quarter" is the user's move.
+Moves that belong to one writer do not live in this file. They live in `profile/voice-fingerprint.md`, built from that person's own samples. A generic "specific numbers beat adjectives" is true for everyone, so it is here. "Opens investor updates with the biggest number from the quarter" is one person's habit, so it goes in their fingerprint.
 
 Combine with `profile/voice-fingerprint.md` and the raw `profile/sample-*.md` files for maximum effect.

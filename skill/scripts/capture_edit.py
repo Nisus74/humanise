@@ -53,6 +53,14 @@ SPAN_CHECKS = (
     "balanced_pairs",
     "ause_spelling_clean",
     "us_spelling_clean",
+    # Phrase-level residue and sourcing detectors. The count-threshold ones
+    # (staged_framing, phantom_objection, vague_association) need 2+ or 3+ hits
+    # and heading_title_case needs a heading, so none of them is attributable to
+    # a single changed sentence; they stay out.
+    "ai_artefacts",
+    "chatbot_residue",
+    "borrowed_authority",
+    "emoji_markers",
     # Google Developer Documentation Style Guide overlay (only present when a
     # span was checked with style_guide="google"; a no-op otherwise since
     # results.get(name) returns None and is skipped below).
@@ -104,7 +112,10 @@ def deleted_ngrams(text, max_phrases=20):
 
 def classify_span(span, audience_tag):
     """(check, severity) pairs for every span-attributable check the span fails."""
-    results = all_checks(span, audience_tag)
+    # dash_policy="ban": the dash checks are advisory by default, so a lone dash
+    # in a span would pass. A dash in a span the user rewrote is still a
+    # correction worth recording, whatever their profile's policy.
+    results = all_checks(span, audience_tag, dash_policy="ban")
     findings = []
     for name in SPAN_CHECKS:
         r = results.get(name)

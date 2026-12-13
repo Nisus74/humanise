@@ -11,6 +11,7 @@ Run:  python3 selftest.py     (exit 0 = all green, 1 = a regression)
 """
 
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -28,7 +29,7 @@ from build_voiceprint import (  # noqa: E402
     status_report,
     build as build_baseline,
 )
-from capture_edit import make_records, append_records  # noqa: E402
+from capture_edit import make_records, append_records, classify_span  # noqa: E402
 import pairwise_trial  # noqa: E402
 import mine_weaknesses  # noqa: E402
 
@@ -79,11 +80,11 @@ ANON_CLEAN = (
 # against the engine false-firing on length (long-form is where it broke worst).
 LONG_FORM = """## Where the quarter landed
 
-We closed the quarter at 12 pilot sites, up from 8 in March. The two we lost were always marginal: one never got past procurement, and the other changed its lab manager twice. We'd rather report the real number than the flattering one. Revenue held at $1.4M annualised, which is roughly flat, and that's fine for a quarter where we prioritised the audit layer.
+We closed the quarter at 12 pilot stores, up from 8 in March. The two we lost were always marginal: one never got past procurement, and the other changed its store manager twice. We'd rather report the real number than the flattering one. Revenue held at $1.4M annualised, which is roughly flat, and that's fine for a quarter where we prioritised the inventory layer.
 
 ## What we built
 
-The audit layer took longer than we'd planned. Traceability is the hard part in regulated work, and we'd rather get it right once than patch it for a year. It's done now. Every sample carries a signed chain from intake to result, and the lab managers have stopped chasing failed runs by hand. Support tickets about provenance dropped from 40 a week to 6, and the team has recognised the difference. We also cut median onboarding for a new site from 18 days to 9, mostly by scripting the steps the team used to run by hand. It's unglamorous work, and it's the kind that compounds over a year.
+The inventory layer took longer than we'd planned. Traceability is the hard part in retail work, and we'd rather get it right once than patch it for a year. It's done now. Every pallet carries a signed chain from delivery to shelf, and the store managers have stopped chasing missing stock by hand. Support tickets about stock counts dropped from 40 a week to 6, and the team has recognised the difference. We also cut median onboarding for a new store from 18 days to 9, mostly by scripting the steps the team used to run by hand. It's unglamorous work, and it's the kind that compounds over a year.
 
 ## The risk we're watching
 
@@ -91,7 +92,7 @@ Cash. We've got nine months of runway at the current burn, and the next raise de
 
 ## What we need from the board
 
-Two things. An introduction to anyone running a pathology network in California, because that's where the next three pilots should come from. And a decision on the hire we flagged last month: a regulatory lead, full time, or we keep renting that expertise at twice the cost. My view is that we hire. The work isn't slowing down, and renting it has already cost us two slipped deadlines. One more thing for the minutes: we'd like sign-off to move the Melbourne lab onto the new chain in November, ahead of the others, because it's the site most ready for it."""
+Two things. An introduction to anyone running a grocery chain in California, because that's where the next three pilots should come from. And a decision on the hire we flagged last month: a logistics lead, full time, or we keep renting that expertise at twice the cost. My view is that we hire. The work isn't slowing down, and renting it has already cost us two slipped deadlines. One more thing for the minutes: we'd like sign-off to move the Melbourne store onto the new chain in November, ahead of the others, because it's the store most ready for it."""
 
 FAILURES = []
 
@@ -129,13 +130,22 @@ def main():
     print("== clean AusE fixture (passes every hard check) ==")
     c = all_checks(CLEAN_AUS, "aus-pm")
     check(c["_summary"]["failed"] == [], f"no hard failures (got {c['_summary']['failed']})")
-    check(c["em_dash"]["pass"], "no em dashes")
+    check(c["em_dash"]["count"] == 0, "no em dashes")
     check(c["severity_1_slop"]["pass"], "no severity-1 slop")
     check(c["ause_spelling_clean"]["pass"], "no US spelling leak")
 
     print("== sloppy fixture (the engine must catch the tells) ==")
     s = all_checks(SLOPPY, "aus-pm")
-    check(not s["em_dash"]["pass"], "em dash flagged")
+    # One em dash in a short piece is advisory by default (see the dash policy
+    # section); the hard flag returns under dash_policy="ban".
+    check(
+        s["em_dash"]["count"] == 1 and s["em_dash"]["advisory"],
+        "em dash counted, on the advisory rail by default",
+    )
+    check(
+        not all_checks(SLOPPY, "aus-pm", dash_policy="ban")["em_dash"]["pass"],
+        "em dash flagged under dash_policy='ban'",
+    )
     check(not s["severity_1_slop"]["pass"], "severity-1 slop flagged")
     check(not s["slop_opener"]["pass"], "slop opener flagged")
     check(
@@ -143,11 +153,16 @@ def main():
         f"structural tells flagged (count={s['structural_tells']['count']}, "
         f"hits={s['structural_tells']['hits']})",
     )
+    check(
+        "em_dash" not in s["_summary"]["failed"]
+        and {"severity_1_slop", "slop_opener", "structural_tells"} <= set(s["_summary"]["failed"]),
+        f"sloppy fixture still fails overall for reasons other than the em dash (failed={s['_summary']['failed']})",
+    )
 
     print("== clean US fixture (US register, no AusE leak) ==")
     u = all_checks(CLEAN_US, "us-buyer")
     check(u["us_spelling_clean"]["pass"], "no AusE leak in US content")
-    check(u["em_dash"]["pass"], "no em dashes")
+    check(u["em_dash"]["count"] == 0, "no em dashes")
 
     print("== impeccable.design additions caught ==")
     imp = all_checks(
@@ -274,12 +289,20 @@ def main():
     check(rich["stance_signal"]["pass"], "opinionated prose passes the stance signal")
 
     print("== orphaned-check coverage (had an eval lookup but no fixture) ==")
-    en = all_checks("The result – a cleaner pipeline – shipped on Friday.", "aus")
-    check(not en["en_dash_non_range"]["pass"] and en["en_dash_non_range"]["count"] >= 1, "spaced en dash flagged")
-    rng = all_checks("The trial window ran 2015–18 across every site we opened.", "aus")
+    en = all_checks("The result \u2013 a cleaner pipeline \u2013 shipped on Friday.", "aus")
+    check(en["en_dash_non_range"]["count"] == 2, "spaced en dashes counted by default")
+    en_ban = all_checks("The result \u2013 a cleaner pipeline \u2013 shipped on Friday.", "aus", dash_policy="ban")
+    check(not en_ban["en_dash_non_range"]["pass"] and en_ban["en_dash_non_range"]["count"] >= 1, "spaced en dash flagged under 'ban'")
+    rng = all_checks("The trial window ran 2015\u201318 across every site we opened.", "aus")
     check(rng["en_dash_non_range"]["pass"], "en dash in a numeric range is allowed")
+    check(
+        all_checks("The trial window ran 2015\u201318 across every site we opened.", "aus", dash_policy="ban")["en_dash_non_range"]["pass"],
+        "en dash in a numeric range still passes under 'ban'",
+    )
     sh = all_checks("The result - a cleaner pipeline - shipped on Friday afternoon.", "aus")
-    check(not sh["spaced_hyphen_dash"]["pass"] and sh["spaced_hyphen_dash"]["count"] >= 1, "spaced hyphen used as dash flagged")
+    check(sh["spaced_hyphen_dash"]["count"] == 2, "spaced hyphens counted by default")
+    sh_ban = all_checks("The result - a cleaner pipeline - shipped on Friday afternoon.", "aus", dash_policy="ban")
+    check(not sh_ban["spaced_hyphen_dash"]["pass"] and sh_ban["spaced_hyphen_dash"]["count"] >= 1, "spaced hyphen used as dash flagged under 'ban'")
     frag = all_checks(
         "The recommendation. Adopt the price book. The ask: More runway now. "
         "The risk: The timeline slips.",
@@ -319,28 +342,165 @@ def main():
         "US spelling inside inline code does not leak into the AusE check",
     )
 
-    print("== em/en dash: relax-and-tighten under style_guide='google' ==")
-    spaced_em = "The result — a cleaner pipeline — shipped."
-    check(not all_checks(spaced_em, "aus")["em_dash"]["pass"], "spaced em dash fails outside google mode")
+    print("== dash policy: advisory by default, hard under dash_policy='ban' ==")
+    EM = "—"
+    EN = "–"
+    spaced_em = f"The result {EM} a cleaner pipeline {EM} shipped."
+    unspaced_em = f"To indicate a break in the flow{EM}or an interruption{EM}use an em dash."
+    ranged = f"The trial window ran 2015{EN}18 across every site."
+    for label, text, key in (
+        ("em dash", spaced_em, "em_dash"),
+        ("en dash", f"The result {EN} a cleaner pipeline {EN} shipped.", "en_dash_non_range"),
+        ("spaced hyphen", "The result - a cleaner pipeline - shipped.", "spaced_hyphen_dash"),
+    ):
+        dflt = all_checks(text, "aus")
+        check(dflt[key]["count"] == 2, f"default policy still counts the {label} marks")
+        check(dflt[key]["advisory"] and dflt[key]["pass"], f"two {label} marks in a short piece pass on the advisory rail")
+        check(key not in dflt["_summary"]["failed"], f"default policy never lists {key} in failed")
+        check("--dashes=ban" in dflt[key]["details"], f"{label} details name the --dashes=ban switch")
+    check(
+        {"count", "spaced_count", "unspaced_count"} <= set(all_checks(spaced_em, "aus")["em_dash"]),
+        "advisory em_dash keeps count, spaced_count and unspaced_count",
+    )
+    check(
+        {"count", "total", "non_range_count"} <= set(all_checks(f"A {EN} b.", "aus")["en_dash_non_range"]),
+        "advisory en_dash_non_range keeps count, total and non_range_count",
+    )
+    check(
+        _evaluate_assertion("em_dash_count == 0", all_checks(spaced_em, "aus"), draft=spaced_em)[0] is False,
+        "eval assertion em_dash_count == 0 still resolves and fails on a dash (reads count, not pass)",
+    )
+
+    # Overuse flags: 3+ in a short piece, over 5 per 1000 words in a longer one.
+    heavy = f"One idea {EM} stated plainly {EM} leads to another {EM} and another {EM} before the end."
+    h = all_checks(heavy, "aus")
+    check(h["word_count"]["count"] < 100 and h["em_dash"]["count"] == 4, "dash-heavy fixture: 4 em dashes in under 100 words")
+    check(not h["em_dash"]["pass"] and "em_dash" in h["_summary"]["advisory_flagged"], "dash-heavy piece lands in advisory_flagged")
+    check("em_dash" not in h["_summary"]["failed"], "dash-heavy piece is still not a hard failure [Goodhart guard]")
+    check(
+        {"en_dash_non_range", "spaced_hyphen_dash"} <= set(
+            all_checks(f"A {EN} b {EN} c {EN} d. E - f - g - h.", "aus")["_summary"]["advisory_flagged"]
+        ),
+        "en dash and spaced hyphen overuse also land in advisory_flagged",
+    )
+    pad = "We shipped the flow on Friday and the team checked the numbers. " * 30
+    check(
+        all_checks(pad + f"One {EM} two.", "aus")["em_dash"]["pass"],
+        "one em dash in 300+ words is under 5 per 1000 words",
+    )
+    long_dense = all_checks(pad + f"One {EM} two {EM} three.", "aus")["em_dash"]
+    check(
+        long_dense["per_1000_words"] > 5.0 and not long_dense["pass"],
+        f"two em dashes in about 330 words clear 5 per 1000 words (got {long_dense['per_1000_words']})",
+    )
+
+    # Ban: exactly the old hard behaviour.
+    check(not all_checks(f"A single {EM} dash.", "aus", dash_policy="ban")["em_dash"]["pass"], "ban: a single em dash fails")
+    check("em_dash" in all_checks(f"A single {EM} dash.", "aus", dash_policy="ban")["_summary"]["failed"], "ban: em_dash lands in failed")
+    check(not all_checks(f"A {EN} b.", "aus", dash_policy="ban")["en_dash_non_range"]["pass"], "ban: a spaced en dash fails")
+    check(not all_checks("A - b.", "aus", dash_policy="ban")["spaced_hyphen_dash"]["pass"], "ban: a spaced hyphen fails")
+    check(all_checks(ranged, "aus", dash_policy="ban")["en_dash_non_range"]["pass"], "ban: an en dash in a range still passes")
+    check("advisory" not in all_checks(spaced_em, "aus", dash_policy="ban")["em_dash"], "ban: em_dash is not advisory")
+    try:
+        all_checks("x", "aus", dash_policy="allow")
+        check(False, "an unknown dash_policy is rejected")
+    except ValueError:
+        check(True, "an unknown dash_policy is rejected")
+
+    print("== dash policy under style_guide='google' (unchanged), and ban wins ==")
     check(
         not all_checks(spaced_em, "aus", style_guide="google")["em_dash"]["pass"],
         "spaced em dash still fails in google mode",
     )
-    unspaced_em = "To indicate a break in the flow—or an interruption—use an em dash."
     check(
-        not all_checks(unspaced_em, "aus")["em_dash"]["pass"],
-        "unspaced em dash still fails outside google mode (unchanged default)",
+        all_checks(unspaced_em, "aus")["em_dash"]["pass"],
+        "unspaced em dashes pass on the advisory rail by default",
     )
     check(
         all_checks(unspaced_em, "aus", style_guide="google")["em_dash"]["pass"],
         "unspaced em dash passes in google mode",
     )
-    ranged = "The trial window ran 2015–18 across every site."
+    check(
+        not all_checks(unspaced_em, "aus", style_guide="google", dash_policy="ban")["em_dash"]["pass"],
+        "ban wins over google's unspaced-em-dash allowance",
+    )
+    check(
+        not all_checks(unspaced_em, "aus", dash_policy="ban")["em_dash"]["pass"],
+        "unspaced em dash fails under ban outside google mode",
+    )
+    gem = all_checks(unspaced_em, "aus", style_guide="google")["em_dash"]
+    check("advisory" not in gem, "google-mode em_dash stays a hard check (rule unchanged)")
     check(all_checks(ranged, "aus")["en_dash_non_range"]["pass"], "en dash in a range is allowed by default")
     check(
         not all_checks(ranged, "aus", style_guide="google")["en_dash_non_range"]["pass"],
         "en dash in a range fails in google mode (Google bans en dashes outright)",
     )
+    check(
+        "advisory" not in all_checks(ranged, "aus", style_guide="google")["en_dash_non_range"],
+        "google-mode en_dash_non_range stays a hard check",
+    )
+    check(
+        not all_checks("A - b.", "aus", style_guide="google")["spaced_hyphen_dash"]["pass"],
+        "google mode keeps the hard spaced-hyphen check",
+    )
+
+    print("== CLI flags on writing_checks.py (--dashes=ban, --openers=ban, --style=google) ==")
+    with tempfile.TemporaryDirectory() as tmp:
+        draft_file = Path(tmp) / "draft.md"
+        draft_file.write_text(f"A single {EM} dash in a short note.\n", encoding="utf-8")
+        script = str(Path(__file__).parent / "writing_checks.py")
+
+        def run_cli(*extra):
+            out = subprocess.run(
+                [sys.executable, script, str(draft_file), *extra],
+                capture_output=True, text=True,
+            )
+            return out.returncode, (json.loads(out.stdout) if out.returncode == 0 else out.stderr)
+
+        rc, plain = run_cli("aus")
+        check(rc == 0 and plain["em_dash"]["pass"] and plain["em_dash"]["advisory"], "CLI default: em dash is advisory")
+        rc, banned = run_cli("aus", "plain", "--dashes=ban")
+        check(rc == 0 and not banned["em_dash"]["pass"], "CLI --dashes=ban after the positionals fails the em dash")
+        rc, banned = run_cli("--dashes=ban", "aus")
+        check(rc == 0 and not banned["em_dash"]["pass"], "CLI --dashes=ban before the positionals also parses")
+        rc, banned = run_cli("aus", "plain", "", "", "--dashes=ban")
+        check(rc == 0 and not banned["em_dash"]["pass"], "CLI --dashes=ban works with the empty formal and style placeholders")
+        rc, gmode = run_cli("aus", "plain", "--style=google")
+        check(rc == 0 and "google_please" in gmode, "CLI --style=google enables the google overlay")
+        rc, gslot = run_cli("aus", "plain", "google")
+        check(rc == 0 and "google_please" in gslot, "CLI 'google' in the formal slot still maps to the style")
+        rc, err = run_cli("aus", "--dashes=allow")
+        check(rc == 2 and "Usage" in err, "CLI rejects an unknown --dashes value with the usage line")
+
+        opener_file = Path(tmp) / "openers.md"
+        opener_file.write_text("I led the team. This mattered.\n", encoding="utf-8")
+
+        def run_opener_cli(*extra):
+            out = subprocess.run(
+                [sys.executable, script, str(opener_file), *extra],
+                capture_output=True, text=True,
+            )
+            return out.returncode, (json.loads(out.stdout) if out.returncode == 0 else out.stderr)
+
+        rc, dflt = run_opener_cli("aus", "plain", "formal")
+        check(
+            rc == 0 and dflt["i_this_openers"]["advisory"] and "i_this_openers" not in dflt["_summary"]["failed"],
+            "CLI default: a formal-channel I/This opener is advisory",
+        )
+        rc, banned = run_opener_cli("aus", "plain", "formal", "--openers=ban")
+        check(
+            rc == 0 and not banned["i_this_openers"]["pass"] and "i_this_openers" in banned["_summary"]["failed"],
+            "CLI --openers=ban fails a formal-channel I/This opener",
+        )
+        rc, banned = run_opener_cli("--openers=ban", "aus", "plain", "formal")
+        check(rc == 0 and not banned["i_this_openers"]["pass"], "CLI --openers=ban before the positionals also parses")
+        rc, casual = run_opener_cli("aus", "plain", "--openers=ban")
+        check(
+            rc == 0 and casual["i_this_openers"]["advisory"] and casual["i_this_openers"]["count"] == 2,
+            "CLI --openers=ban without a formal channel stays advisory and still counts",
+        )
+        rc, err = run_opener_cli("aus", "--openers=allow")
+        check(rc == 2 and "Usage" in err, "CLI rejects an unknown --openers value with the usage line")
 
     print("== Google Developer Documentation Style Guide overlay (style_guide='google') ==")
     eg = all_checks(
@@ -542,14 +702,287 @@ def main():
     default_mode = all_checks("Add a retry, e.g. exponential backoff, before failing.", "aus")
     check("google_eg_ie_etc" not in default_mode, "google-gated keys are absent entirely when style_guide is omitted")
 
+    empty = all_checks("", "aus")
+    check(empty["em_dash"]["per_1000_words"] == 0 and empty["em_dash"]["pass"], "an empty draft does not divide by zero under the advisory dash policy")
+
+    print("== ai_artefacts (hard): leftovers that never belong in a finished piece ==")
+    art = all_checks(
+        "Dear [Your name], thanks for [Insert company here]. Filed 2026-XX-XX under "
+        "INSERT_CLIENT_NAME. Source: contentReference[oaicite:0]{index=0} "
+        "https://a.b/?utm_source=chatgpt.com. As an AI language model I cannot say.",
+        "aus",
+    )
+    check(art["ai_artefacts"]["count"] >= 6, f"placeholders, leaked markup and self-reference all counted (hits={art['ai_artefacts']['hits']})")
+    check(not art["ai_artefacts"]["pass"] and "ai_artefacts" in art["_summary"]["failed"], "ai_artefacts is a hard failure")
+    check("advisory" not in art["ai_artefacts"], "ai_artefacts is not advisory")
+    for label, text in (
+        ("knowledge cutoff", "My training data ends before then, and my knowledge cutoff is fixed."),
+        ("as an AI, I", "As an AI, I do not have opinions."),
+        ("as a language model", "As a large language model I cannot browse."),
+        ("grok referrer", "See https://a.b/page?referrer=grok.com for more."),
+        ("oai_citation", "Cited here oai_citation:1 and again."),
+        ("unfilled date", "Published on 2025-xx-xx on the blog."),
+        ("greeting slot", "Dear [Recipient], thanks for the call."),
+        ("[Name] slot", "Hi [Name], thanks for the call."),
+    ):
+        check(all_checks(text, "aus")["ai_artefacts"]["count"] >= 1, f"ai_artefacts flags a {label}")
+    for label, text in (
+        ("markdown link", "Open [Your account](https://x.y) to change the plan."),
+        ("link beginning Add", "Press [Add to cart](/cart) when ready."),
+        ("reference-style link", "Open [Your account][acct] to change the plan.\n\n[acct]: https://x.y"),
+        ("as an AI researcher", "As an AI researcher, she reviewed the benchmark."),
+        ("as a language teacher", "As a language teacher, he marked the essays."),
+        ("ordinary date", "Filed on 2026-03-14 and revised in 2025."),
+        ("lowercase insert_", "Call the insert_row helper before you paste_all."),
+        ("SEO search results", "The new title tags moved us up in the search results."),
+        # False positives from the December 2026 audit: each must stay off the hard rail.
+        ("AI product positioning", "We position Copilot as an AI assistant, not an agent."),
+        ("AI model in policy", "Under the Act, the system is classified as an AI model with systemic risk."),
+        ("language model in a spec", "We use Llama as a language model for reranking."),
+        ("redacted client names", "[Client A] signed in March; [Client B] is still in negotiation."),
+        ("redacted company", "[Company name redacted] approved the budget."),
+        ("key and button notation", "Press [Enter] to confirm, then [Add] to save the row."),
+        ("minutes placeholder", "Actions: [Name] to send the contract."),
+        ("RAG spec", "The assistant must only answer from facts in the provided context."),
+        ("real constant", "Bumped INSERT_BATCH_SIZE to 500 and PASTE_BUFFER_MAX to 2MB."),
+        ("coach's training update", "My last training update was in March."),
+        ("openai newsletter utm", "See https://a.b/foo?utm_source=openai_newsletter for the archive."),
+        ("shortcut reference link", "See [Your name] for the form.\n\n[Your name]: https://x.y/form"),
+        ("short planned date", "Target date: 2026-XX (TBC pending vendor)."),
+        ("ML engineer's training data", "My training data came from the 2019 survey, so I reweighted it."),
+    ):
+        check(all_checks(text, "aus")["ai_artefacts"]["pass"], f"ai_artefacts leaves a {label} alone")
+    check(
+        all_checks("Use `[Your name]` and `INSERT_NAME` as the template slots.", "aus")["ai_artefacts"]["pass"],
+        "placeholders inside inline code are stripped before the check",
+    )
+
+    print("== chatbot_residue (advisory, 1+) ==")
+    chat = all_checks(
+        "Certainly! The migration is done. I hope this helps. Would you like me to "
+        "draft the rollback plan? You're absolutely right about the timeline.",
+        "aus",
+    )
+    check(chat["chatbot_residue"]["count"] >= 4 and not chat["chatbot_residue"]["pass"], f"chatbot residue flagged (hits={chat['chatbot_residue']['hits']})")
+    check(chat["chatbot_residue"]["advisory"] and "chatbot_residue" in chat["_summary"]["advisory_flagged"], "chatbot_residue rides the advisory rail")
+    check("chatbot_residue" not in chat["_summary"]["failed"], "chatbot_residue never gates the piece [Goodhart guard]")
+    check(
+        not all_checks("Great question. We scoped it down in March.", "aus")["chatbot_residue"]["pass"],
+        "sentence-initial 'Great question' flags",
+    )
+    check(all_checks("Let me know if 3pm works.", "aus")["chatbot_residue"]["pass"], "plain 'let me know' stays quiet")
+    check(
+        all_checks("The result was certainly better, and absolutely worth it. It was a great question for the panel.", "aus")["chatbot_residue"]["pass"],
+        "mid-sentence 'certainly', 'absolutely' and 'great question' do not flag",
+    )
+    check(
+        not all_checks("Let me know if you’d like me to cut the second section.", "aus")["chatbot_residue"]["pass"],
+        "'let me know if you'd like me to' flags (curly apostrophe too)",
+    )
+    check(
+        not all_checks("The answer is in the provided documents.", "aus")["chatbot_residue"]["pass"],
+        "a source-bundle reference flags as advisory chatbot residue",
+    )
+
+    print("== borrowed_authority (advisory, 1+) ==")
+    auth = all_checks(
+        "Experts say the market will turn. The firm has been featured in trade "
+        "publications and has an active social media presence. The website lists "
+        "the founders.",
+        "aus",
+    )
+    check(auth["borrowed_authority"]["count"] >= 4 and not auth["borrowed_authority"]["pass"], f"borrowed authority flagged (hits={auth['borrowed_authority']['hits']})")
+    check("borrowed_authority" in auth["_summary"]["advisory_flagged"] and "borrowed_authority" not in auth["_summary"]["failed"], "borrowed_authority is advisory only")
+    check(not all_checks("Studies show the effect fades by week six.", "aus")["borrowed_authority"]["pass"], "a single 'studies show' flags at 1+")
+    check(
+        all_checks("The 2024 Lancet trial of 412 patients found the effect faded by week six. Our own audit agreed.", "aus")["borrowed_authority"]["pass"],
+        "a named source with numbers does not flag",
+    )
+
+    print("== staged_framing (advisory, 2+) ==")
+    check(all_checks("The hard part is the data model, and we spent March on it.", "aus")["staged_framing"]["pass"], "one 'the hard part is' alone does not flag")
+    staged = all_checks(
+        "The hard part is the data. This matters because the audit depends on it. "
+        "The result should be read as a trend rather than a fact.",
+        "aus",
+    )
+    check(staged["staged_framing"]["count"] >= 3 and not staged["staged_framing"]["pass"], f"staged framing flagged at 2+ (hits={staged['staged_framing']['hits']})")
+    check("staged_framing" in staged["_summary"]["advisory_flagged"] and "staged_framing" not in staged["_summary"]["failed"], "staged_framing is advisory only")
+    check(
+        not all_checks("The real question is cost. The part that matters is the runway.", "aus")["staged_framing"]["pass"],
+        "two different staging phrases flag",
+    )
+
+    print("== phantom_objection (advisory, 2+) ==")
+    check(all_checks("I'm not saying we should stop, only that we should slow down.", "aus")["phantom_objection"]["pass"], "a single phantom objection does not flag")
+    phantom = all_checks(
+        "Don't get me wrong, the plan is sound. Some might say it is slow. I’m not saying it fails.",
+        "aus",
+    )
+    check(phantom["phantom_objection"]["count"] == 3 and not phantom["phantom_objection"]["pass"], f"phantom objections flagged at 2+ (hits={phantom['phantom_objection']['hits']})")
+    check("phantom_objection" in phantom["_summary"]["advisory_flagged"] and "phantom_objection" not in phantom["_summary"]["failed"], "phantom_objection is advisory only")
+
+    print("== vague_association (advisory, 3+) ==")
+    check(all_checks("The company flagged the risks associated with the merger.", "aus")["vague_association"]["pass"], "one 'associated with' does not flag")
+    vague = all_checks(
+        "The founder is associated with the lab. The lab works in connection with the "
+        "university and is connected to a local fund. It acts in association with a council.",
+        "aus",
+    )
+    check(vague["vague_association"]["count"] == 4 and not vague["vague_association"]["pass"], f"four vague associations flag (hits={vague['vague_association']['hits']})")
+    check("vague_association" in vague["_summary"]["advisory_flagged"] and "vague_association" not in vague["_summary"]["failed"], "vague_association is advisory only")
+    check(
+        all_checks("The founder is associated with the lab. It works in connection with a council.", "aus")["vague_association"]["pass"],
+        "two vague associations stay under the 3+ threshold",
+    )
+
+    print("== heading_title_case (advisory, engine-wide, 1+) ==")
+    tc_text = (
+        "## Configure The AWS Lambda Function\n\nEnough body text here to give "
+        "this fixture a real paragraph for the checker to parse cleanly."
+    )
+    tc = all_checks(tc_text, "aus")
+    check(not tc["heading_title_case"]["pass"] and tc["heading_title_case"]["count"] == 1, "a Title Case heading flags outside google mode")
+    check(tc["heading_title_case"]["hits"] == ["Configure The AWS Lambda Function"], "heading_title_case reports the heading text as a hit")
+    check("heading_title_case" in tc["_summary"]["advisory_flagged"] and "heading_title_case" not in tc["_summary"]["failed"], "heading_title_case is advisory only")
+    check("google_heading_title_case" not in tc, "the google-gated key stays absent outside google mode")
+    tc_google = all_checks(tc_text, "aus", style_guide="google")
+    check(
+        tc_google["google_heading_title_case"]["count"] == tc_google["heading_title_case"]["count"] == 1,
+        "google and engine-wide title-case keys share one rule",
+    )
+    check(
+        all_checks("## Set up your API key\n\nEnough body text to parse cleanly here.", "aus")["heading_title_case"]["pass"],
+        "a sentence-case heading with an acronym does not flag",
+    )
+
+    print("== emoji_markers (advisory, 1+) ==")
+    emo = all_checks(
+        "## \U0001F680 Launch plan\n\n- ✅ Tests green\n1. ➡ Ship it\n\n## Build → test → ship\n\nBody text.",
+        "aus",
+    )
+    check(emo["emoji_markers"]["count"] == 3 and not emo["emoji_markers"]["pass"], f"emoji headings and list items flag; a mid-heading arrow does not (hits={emo['emoji_markers']['hits']})")
+    check(
+        all_checks("- ✓ Done\n- ✗ Not done\n- ➢ Led a team of 11\n\n## Upgrade path: v1 → v2\n\nBody text.", "aus")["emoji_markers"]["pass"],
+        "dingbat ticks, crosses, resume bullets and mid-heading arrows do not flag",
+    )
+    check("emoji_markers" in emo["_summary"]["advisory_flagged"] and "emoji_markers" not in emo["_summary"]["failed"], "emoji_markers is advisory only")
+    check(
+        all_checks("## Launch plan\n\n- Tests green\n- Ship it\n\nWe go → live Friday, and the launch went fine \U0001F680.", "aus")["emoji_markers"]["pass"],
+        "an arrow or emoji mid-prose, outside headings and list heads, does not flag",
+    )
+    check(
+        all_checks("## → Next steps\n\nBody text.", "aus")["emoji_markers"]["count"] == 1,
+        "a heading that opens with an arrow counts once, not twice",
+    )
+
+    print("== structural additions: despite_challenges, new transition slop ==")
+    desp = all_checks(
+        "Despite its size, the company faces significant challenges. It is still hiring.",
+        "aus",
+    )
+    check(any("despite_challenges" in h for h in desp["structural_tells"]["hits"]), f"despite-challenges template flagged (hits={desp['structural_tells']['hits']})")
+    for human in (
+        "Despite these challenges, the team shipped on time.",
+        "Despite the size of the migration, we faced no real challenges on cutover day.",
+        "Despite the budget freeze, we continue to face challenges in hiring.",
+    ):
+        check(
+            not any("despite_challenges" in h for h in all_checks(human, "aus")["structural_tells"]["hits"]),
+            f"despite_challenges leaves a human sentence alone: {human}",
+        )
+    desp_twice = all_checks(
+        "Despite its size, the firm faces several challenges. Despite this, it continues to face numerous challenges.",
+        "aus",
+    )
+    check(
+        sum("despite_challenges" in h for h in desp_twice["structural_tells"]["hits"]) == 1,
+        "despite_challenges is one hit however often it recurs",
+    )
+    check(
+        not any("despite_challenges" in h for h in all_checks("Despite the rain, we shipped on Friday. The team faces a long week.", "aus")["structural_tells"]["hits"]),
+        "'despite' and 'faces' in separate sentences without 'challenges' do not flag",
+    )
+    for phrase in (
+        "Here's what you need to know.",
+        "Without further ado, the numbers.",
+        "That's the real win.",
+        "That is the real win.",
+    ):
+        r = all_checks(phrase, "aus")
+        check(
+            r["staged_framing"]["count"] == 1 and not any("transition_slop" in h for h in r["structural_tells"]["hits"]),
+            f"run-up phrase counts as advisory staged framing, not hard transition slop: {phrase}",
+        )
+
+    print("== severity 2-3 additions (one count per form, single use never fails) ==")
+    literal = all_checks(
+        "The job fails quietly. Sprint showcase is at 3pm; add your demo to the showcase doc. "
+        "Join us in the heart of Sydney for valuable insights.",
+        "aus",
+    )["severity_2_3_slop"]
+    check(literal["count"] == 0, f"literal-prone terms (quietly, showcase, in the heart of, valuable insights) stay off the hard budget (got {literal['found']})")
+    forms = all_checks("We are showcasing it, and it was showcased.", "aus")["severity_2_3_slop"]
+    check(forms["count"] == 2 and all(v == 1 for v in forms["found"].values()), f"each showcasing form counts exactly once (got {forms['found']})")
+    multi = all_checks("A vibrant town nestled in a valley, with a diverse array of must-visit sights.", "aus")["severity_2_3_slop"]
+    check(
+        not multi["pass"] and {"vibrant", "nestled", "diverse array", "must-visit"} <= set(multi["found"]),
+        f"brochure vocabulary, multiword terms included, is counted (got {multi['found']})",
+    )
+    check(
+        all_checks("The new rules bolstered it and bolster it.", "aus")["severity_2_3_slop"]["count"] == 2,
+        "'bolstered' and 'bolster' count separately",
+    )
+
+    print("== edit-capture keeps dash corrections (classify_span runs with dash_policy='ban') ==")
+    span_hits = classify_span("The result — a cleaner pipeline shipped on Friday.", "aus")
+    check(("em_dash", "hard") in span_hits, f"a lone em dash in a rewritten span is still recorded (got {span_hits})")
+    check(
+        any(name == "chatbot_residue" for name, _ in classify_span("I hope this helps with the rollout.", "aus")),
+        "a chatbot-residue span is classified by edit-capture",
+    )
+
     print("== formal channel + docx medium coverage ==")
-    formal_open = all_checks("I am writing to express my interest. I have led three teams.", "aus", formal=True)
-    check(not formal_open["i_this_openers"]["pass"], "I/This opener hard-fails in a formal channel")
+    opener_draft = "I am writing to express my interest. I have led three teams."
+    formal_open = all_checks(opener_draft, "aus", formal=True)
+    check(
+        formal_open["i_this_openers"]["pass"] and formal_open["i_this_openers"]["advisory"],
+        "I/This opener is advisory by default, even in a formal channel",
+    )
+    check("i_this_openers" not in formal_open["_summary"]["failed"], "a default formal-channel I/This opener is not in _summary.failed")
+    check(
+        formal_open["i_this_openers"]["count"] == 2 and "--openers=ban" in formal_open["i_this_openers"]["details"],
+        "the default formal-channel result still reports the count and names --openers=ban",
+    )
+    banned_open = all_checks(opener_draft, "aus", formal=True, opener_policy="ban")
+    check(
+        not banned_open["i_this_openers"]["pass"] and not banned_open["i_this_openers"].get("advisory"),
+        "opener_policy='ban' hard-fails an I/This opener in a formal channel",
+    )
+    check("i_this_openers" in banned_open["_summary"]["failed"], "a banned formal-channel I/This opener lands in _summary.failed")
+    check(
+        banned_open["i_this_openers"]["count"] == 2 and banned_open["i_this_openers"]["opener_policy"] == "ban",
+        "the banned result reports the count and the policy",
+    )
     casual_open = all_checks("I shipped it on Friday. I will follow up Monday.", "aus", formal=False)
     check(
         casual_open["i_this_openers"]["pass"] and casual_open["i_this_openers"]["advisory"],
         "I/This opener is advisory outside formal channels",
     )
+    casual_banned = all_checks("I shipped it on Friday. I will follow up Monday.", "aus", formal=False, opener_policy="ban")
+    check(
+        casual_banned["i_this_openers"]["pass"]
+        and casual_banned["i_this_openers"]["advisory"]
+        and casual_banned["i_this_openers"]["count"] == 2
+        and "i_this_openers" not in casual_banned["_summary"]["failed"],
+        "opener_policy='ban' stays advisory outside formal channels and still counts",
+    )
+    try:
+        all_checks(opener_draft, "aus", formal=True, opener_policy="allow")
+        bad_opener_policy = False
+    except ValueError:
+        bad_opener_policy = True
+    check(bad_opener_policy, "an unknown opener_policy raises ValueError")
     curly = "The team said “ship it” and we did."
     check(all_checks(curly, "aus", medium="docx")["curly_quotes"]["pass"], "docx medium accepts curly quotes (human default)")
     check(not all_checks(curly, "aus", medium="plain")["curly_quotes"]["pass"], "plain medium flags curly quotes")

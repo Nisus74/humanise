@@ -2,7 +2,7 @@
 // humanise CLI. No dependencies; Node built-ins only.
 //   humanise install --provider=<name> [--global|--project]  install the skill
 //   humanise doctor --provider=<name> [--global|--project]   verify discovery and privacy
-//   humanise detect <file> [dialect] [medium] [--style=google]
+//   humanise detect <file> [dialect] [medium] [--formal] [--style=google] [--dashes=ban] [--openers=ban]
 //                                                       run the deterministic checker (Python)
 //   humanise voiceprint <file> | --build               score/build voice distance (Python)
 //   humanise init                                      scaffold a voice profile
@@ -126,18 +126,26 @@ function detect(args) {
   const positional = args.filter((a) => !a.startsWith("-"));
   const file = positional[0];
   if (!file) {
-    console.error("Usage: humanise detect <file> [dialect] [medium] [--style=google]");
+    console.error("Usage: humanise detect <file> [dialect] [medium] [--formal] [--style=google] [--dashes=ban] [--openers=ban]");
     process.exit(1);
   }
   const dialect = positional[1] || "aus";
   const medium = positional[2] || "plain";
   const style = (args.find((a) => a.startsWith("--style=")) || "").split("=")[1] || "";
+  const dashes = (args.find((a) => a.startsWith("--dashes=")) || "").split("=")[1] || "";
+  const openers = (args.find((a) => a.startsWith("--openers=")) || "").split("=")[1] || "";
+  const formal = args.includes("--formal");
   const checker = join(SKILL, "evals", "assertions", "writing_checks.py");
   ensurePython();
   // writing_checks.py's positional args are <file> <dialect> <medium> <formal>
-  // <style>; the CLI doesn't expose `formal`, so pass an empty placeholder to
-  // reach the 5th (`style`) slot.
-  const r = spawnSync("python3", [checker, file, dialect, medium, "", style], { stdio: "inherit" });
+  // <style>. `--formal` fills the 4th (`formal`) slot; without it an empty
+  // placeholder keeps the 5th (`style`) slot reachable. `--dashes=<policy>` and
+  // `--openers=<policy>` are appended as flags; the checker accepts `--` flags
+  // anywhere in its argv.
+  const pyArgs = [checker, file, dialect, medium, formal ? "formal" : "", style];
+  if (dashes) pyArgs.push(`--dashes=${dashes}`);
+  if (openers) pyArgs.push(`--openers=${openers}`);
+  const r = spawnSync("python3", pyArgs, { stdio: "inherit" });
   if (r.error) {
     console.error("Could not run the checker. Python 3 is required for `detect`.");
     process.exit(1);
@@ -315,7 +323,7 @@ Usage:
                                                       install the skill (user scope is default)
   npx humanise doctor --provider=<name> [--global|--project]
                                                       verify discovery, profile and privacy
-  npx humanise detect <file> [dialect] [medium] [--style=google]
+  npx humanise detect <file> [dialect] [medium] [--formal] [--style=google] [--dashes=ban] [--openers=ban]
                                                       run the deterministic checker (no LLM)
   npx humanise voiceprint <file>                        score a draft's distance from your voice (advisory)
   npx humanise voiceprint --build                       build the baseline from profile/ samples

@@ -2,7 +2,7 @@
 
 Technical writing has its own rules. A commit message, a code comment, and a design doc are not prose. Applying the prose skill directly to them produces something worse than the default.
 
-This file covers the technical formats the user writes in most: code comments, commit messages, pull request descriptions, ADRs, RFCs, and PRDs. The general prose rules still apply where they make sense; specific overrides are called out here.
+This file covers the technical formats this skill sees most: code comments, commit messages, pull request descriptions, ADRs, RFCs, and PRDs. The general prose rules still apply where they make sense; specific overrides are called out here.
 
 ---
 
@@ -27,14 +27,14 @@ Code comments explain the reasoning behind the code, not the code itself.
 
 **Tone:** Direct and technical. Contractions are fine. Specific language matters more than polish.
 
-**AusE doesn't apply to identifiers and technical terms.** `color` as a variable name is conventional even in Australian codebases. Prose comments can use AusE (`// The calibration routine summarises three samples`) but naming should follow the surrounding codebase's convention.
+**AusE doesn't apply to identifiers and technical terms.** `color` as a variable name is conventional even in Australian codebases. Prose comments can use AusE (`// The sync routine summarises three conflicting edits`) but naming should follow the surrounding codebase's convention.
 
 **Examples:**
 
 Good:
 
 ```python
-# Using polling here rather than websockets because the sensor firmware
+# Using polling here rather than websockets because the scanner firmware
 # drops idle connections after 30s. Revisit if firmware v2 fixes this.
 ```
 
@@ -61,11 +61,11 @@ Conventional-commit format is standard: `type(scope): subject`.
 Good:
 
 ```
-fix(sensor-ingest): handle missing timestamp in calibration records
+fix(invoicing): handle missing due date in recurring invoices
 
-Device firmware v1.3 sends calibration records without timestamps when
-the sensor is in self-test mode. We were dropping these silently;
-now we backfill with the system timestamp and log a warning.
+Billing API v1.3 sends recurring invoices without a due date when the
+customer is on manual payment terms. We were dropping these silently;
+now we backfill with the issue date plus 14 days and log a warning.
 
 Closes #142
 ```
@@ -73,7 +73,7 @@ Closes #142
 Bad:
 
 ```
-Fixed the bug that was causing issues with calibration.
+Fixed the bug that was causing issues with invoices.
 ```
 
 **The prose skill doesn't apply to commit subjects.** "feat(auth): add JWT validation" is correct. "Adding a robust, seamless authentication layer" is wrong both as a commit message and as prose. Don't rewrite commit messages to sound more human.
@@ -97,17 +97,17 @@ Fixed the bug that was causing issues with calibration.
 **Example:**
 
 ```
-What changed: Moves sensor calibration logic out of the ingest
-pipeline into a dedicated calibration service.
+What changed: Moves search index rebuilds out of the request
+path into a dedicated indexing service.
 
-Why: Calibration was blocking ingest when recalibration ran.
-Pilot sites are adding sensors faster than expected; separating
-the concerns lets us scale calibration independently.
+Why: Rebuilds were blocking queries when a bulk import ran.
+Customers are importing catalogues faster than expected; separating
+the concerns lets us scale indexing independently.
 
 How tested:
-- Unit tests for the new calibration service (coverage 94%)
-- Integration test covering the ingest → calibration handoff
-- Load-tested at 1000 samples/sec against the RPA pilot fixture
+- Unit tests for the new indexing service (coverage 94%)
+- Integration test covering the catalogue → index handoff
+- Load-tested at 1000 documents/sec against the staging catalogue fixture
 
 Follow-ups:
 - Migrate the remaining two callsites (tracked in #201)
@@ -120,7 +120,7 @@ Follow-ups:
 
 **Format:**
 
-- Title (imperative: "Use TimescaleDB for sensor telemetry")
+- Title (imperative: "Use ClickHouse for storefront analytics events")
 - Status (proposed / accepted / deprecated / superseded)
 - Context (what problem are we solving, what's the current state)
 - Decision (what we're doing)
@@ -174,7 +174,7 @@ Covered in detail in `channel-playbooks.md`. Short summary here:
 
 **Opening:** Problem statement with a specific user and a specific unmet need. Not "users want more features."
 
-**Success criteria:** Measurable. "Reduces calibration time from 3 hours to under 30 minutes" beats "improves calibration speed."
+**Success criteria:** Measurable. "Reduces month-end reconciliation from 3 hours to under 30 minutes" beats "improves reconciliation speed."
 
 **Scope:** What's in and what's out, explicitly. A PRD without an "out of scope" section is ambiguous by default.
 
@@ -207,7 +207,7 @@ When drafting or reviewing this kind of deliverable, run the checker's Step 6 ve
 python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] google
 ```
 
-That turns on a curated set of Google-specific hard and advisory checks (e.g./i.e./etc., "please", "click on", exclamation marks, and more; see the mapping table at the end of `google-style-guide.md`) and relaxes the em-dash rule to Google's own convention: unspaced em dashes for a genuine break in the sentence are allowed, spaced ones still fail.
+That turns on a curated set of Google-specific hard and advisory checks (e.g./i.e./etc., "please", "click on", exclamation marks, and more; see the mapping table at the end of `google-style-guide.md`) and applies Google's own em-dash convention as a hard check: unspaced em dashes for a genuine break in the sentence are allowed, spaced ones fail. `--dashes=ban` still fails any dash.
 
 ## General principle
 

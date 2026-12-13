@@ -22,6 +22,10 @@ These patterns aren't bad writing per se. Each one works because it mimics effec
 12. [Sentence templates](#sentence-templates)
 13. [The summary sentence](#the-summary-sentence)
 14. [Question restating](#question-restating)
+15. [Newer and subtler tells (2026)](#newer-and-subtler-tells-2026)
+16. [Newer tells (late 2026)](#newer-tells-late-2026)
+17. [Historical tells](#historical-tells)
+18. [Detection heuristic](#detection-heuristic)
 
 ---
 
@@ -297,6 +301,8 @@ AI substitutes elaborate constructions for simple "is"/"are"/"has" statements. T
 - "boasts" → "has"
 - "features" (when meaning "has") → "has"
 - "offers" (when meaning "has") → "has"
+- "operates as", "maintains", "holds the distinction of being" → "is" / "has"
+- "ventured into politics as a candidate", "began her career as" → "was a candidate", "was"
 
 **Before:** "Gallery 825 serves as LAAA's exhibition space. The gallery features four rooms and boasts over 3,000 square feet."
 **After:** "Gallery 825 is LAAA's exhibition space. The gallery has four rooms totaling 3,000 square feet."
@@ -322,29 +328,7 @@ AI tacks present participle phrases onto sentences to add fake depth and signifi
 **Before:** "The temple's colour palette resonates with the region's natural beauty, symbolising local bluebonnets, reflecting the community's deep connection to the land."
 **After:** "The temple uses blue, green, and gold. The architect said these were chosen to reference local bluebonnets and the Gulf coast."
 
-**Fix:** If the -ing phrase adds real information, rewrite it as its own sentence with a source or specific detail. If it doesn't add information, delete it.
-
----
-
-## Synonym cycling
-
-AI has repetition-penalty code that causes excessive synonym substitution. The same thing gets called by a different name in each sentence, which is distracting and sometimes confusing.
-
-**Before:** "The protagonist faces many challenges. The main character must overcome obstacles. The central figure eventually triumphs. The hero returns home."
-**After:** "The protagonist faces many challenges but eventually triumphs and returns home."
-
-**Fix:** Pick the clearest term and use it consistently. Repetition is not a flaw when the alternative is confusion. Humans repeat words; AI cycles synonyms.
-
----
-
-## False ranges
-
-AI uses "from X to Y" constructions where X and Y aren't on a meaningful scale, creating an illusion of breadth.
-
-**Before:** "Our journey through the universe has taken us from the singularity of the Big Bang to the grand cosmic web, from the birth of stars to the enigmatic dance of dark matter."
-**After:** "The book covers the Big Bang, star formation, and current theories about dark matter."
-
-**Fix:** If X and Y aren't on the same scale, don't use "from X to Y". Just list the topics.
+**Fix:** If the -ing phrase adds real information, rewrite it as its own sentence with a source or specific detail. If it doesn't add information, delete it. Pinning the tail to a named source ("the reviewer highlighted its lasting influence") doesn't make it true; check that the source said it.
 
 ---
 
@@ -361,6 +345,10 @@ AI puffs up the importance of mundane things by adding claims about how they "ma
 - "a key turning point in..."
 - "an indelible mark on..."
 - "deeply rooted in..."
+- "has shaped conversations about...", "prompted broader reflection on..."
+- A hedging preamble that concedes the subject is minor, then claims importance anyway: "Though it saw only limited use, the tool marked a shift in..."
+
+The root habit is regression to the mean: a specific, unusual fact gets replaced with a generic, important-sounding one. "Built the first freight-coupling device" becomes "a revolutionary figure in industry". The subject gets vaguer and bigger at once.
 
 **Fix:** State the fact without the significance claim. Let the reader judge importance. "The company was founded in 2019" is better than "The company was founded in 2019, marking a pivotal moment in the evolution of climate technology."
 
@@ -425,6 +413,8 @@ Rephrasing the user's question before answering it. AI does this to "show unders
 
 **Fix:** Just answer the question. The reader knows what they asked.
 
+The longer version shows up in replies where the reader already has the context: restate the problem, walk through the diagnosis, paste the numbers as proof, and reach the decision in the last line. It survives sentence-level cleanup because every sentence is fine on its own. Lead with the decision, keep the one fact the reader lacks and any link they need, and move the proof to the ticket or doc.
+
 ---
 
 ## Newer and subtler tells (2026)
@@ -465,17 +455,89 @@ Every paragraph connected to the last with a smooth logical hinge ("Building on 
 
 ---
 
+## Newer tells (late 2026)
+
+Drawn from Wikipedia's "Signs of AI writing" (December 2026 revision), blader/humanizer v4 and Microsoft's wikipedia-human-style-writing skill. Some started in encyclopaedia articles; each note says how far it carries into ordinary professional prose. Act on clusters. One instance rarely justifies a rewrite, except the leftovers in the first section.
+
+### Chatbot residue and placeholders
+
+Text that exists only because a chat assistant produced it: unfilled placeholders ("[Your Name]", "[Insert metric]", "2026-XX-XX", INSERT_SOURCE_URL_HERE), leaked citation markup (contentReference[oaicite:1], utm_source=chatgpt.com in a link), and the assistant talking about itself ("As an AI language model, I...", "as of my last training update"). These are always fixes, unless the user asked for a template. `writing_checks.py` flags them as `ai_artefacts`, a hard check. Bracketed labels people use on purpose ("[Client A]" for redaction, "[Enter]" for a key) are left alone.
+
+The conversational cousins are softer, because people write them too: "I hope this helps", "Would you like me to...", "Is there anything else...", "You're absolutely right", a leading "Certainly!" or "Great question", and references to material the reader never saw ("in the provided sources"). In a draft the user will send as their own, they usually mean the model's half of a conversation leaked into the deliverable. `chatbot_residue` flags them as advisory. A plain "let me know" in an email predates chatbots; leave it.
+
+### Borrowed authority
+
+Opinions pinned to people nobody names ("experts argue", "observers have noted", "industry reports suggest", "studies show"), and importance proved by listing where the subject was covered ("has been featured in", "independent coverage", "an active social media presence"). A 2026 variant reports what a source "identifies" or "records" instead of stating the fact: "Her company profile identifies her as the founder." Fix: name the source and what it said, or cut the claim. Don't imply "many" when you have one. A missing citation alone is not a tell. `borrowed_authority` (advisory) flags each instance.
+
+### Staged framing
+
+The run-up that announces a point instead of making it: "The hard part is...", "The part that matters is...", "The real question is...", "That distinction matters.", "Here's why this matters.", "Here's what you need to know:", "Without further ado", "That's the real win." It reads as the writer pointing at their own insight. Fix: state the point; if it is hard or important, the content will show it.
+
+A related 2026 habit is corrective framing: "treat the figure as a signal rather than a forecast", "this does not by itself establish...", "should not be confused with...". It heads off a misreading the reader wasn't about to make. Keep it when a real, likely confusion exists. `staged_framing` (advisory) flags two or more.
+
+### Arguing with no one
+
+Rebutting an objection or option that appears nowhere else: "I'm not saying...", "Don't get me wrong", "This is not to say...", "Some might say...", "You might think...", "It would be easy to just...". One deliberate concession is fine. Several unrelated rebuttals in one piece are a template. Keep objections the reader actually holds, or that the text attributes to someone. `phantom_objection` (advisory) flags two or more.
+
+### Vague association
+
+"Associated with", "in connection with" or "connected to" standing in for the actual relationship: "She was associated with the product team" when she led it. Wikipedia lists it among the most common signs in late-2026 text. Fix: name the relationship if you know it. If you don't, the vague wording is honest, so keep it. `vague_association` (advisory) flags three or more.
+
+### The "Despite challenges" formula
+
+"Despite its strong growth, the company faces several challenges, including...", followed by a vague upbeat close. Also stock headings like "Challenges and Future Outlook". The tell is the rigid formula, not any mention of a problem. Fix: name the specific problem and what is being done about it, or drop the paragraph. `structural_tell_count` catches the sentence form.
+
+### Writing about the document
+
+Sentences about the text instead of its subject: what it replaced ("This section was added to replace..."), how it was put together ("compiled from the board papers", "anything unconfirmed is flagged rather than guessed"), or a layout the reader can already see ("The table below compares..."). Keep source credits and caveats that change what the reader does; cut the rest. Talk about previous versions belongs in changelogs and migration notes.
+
+### Heading echoed in the first sentence
+
+A section headed "Performance" that opens "Performance matters because..." or "Speed matters." The heading already said it. Start with the first piece of information.
+
+### Decorative headings
+
+Headings built for effect rather than navigation: Title Case On Every Word, an emoji or arrow leading each heading or list item, a horizontal rule between every section, a top heading that repeats the document title, or a teaser heading ("The decision, on one screen"). Use sentence case and name the content. `heading_title_case` and `emoji_markers` flag these as advisory.
+
+### One-line closers
+
+A one-sentence paragraph that restates the paragraph before it, often the same closer after every section: "That is the real win.", "That distinction matters.", "The message was clear." Also a sentence that names what an example showed ("This shows the importance of..."). Fold the point into the paragraph, or stop one sentence earlier. This is closer slop at paragraph level; see [Closer slop](#closer-slop).
+
+### The reversed contrast: "Y rather than X"
+
+Wikipedia flags the reversed negative parallelism as common in recent output: "a bridge between teams rather than a replacement", "Rather than introducing a new tool, the change...". It is the binary contrast with the halves swapped. "Rather than" is ordinary English, so the script doesn't count it. Judge it on the re-read with the binary-contrast test: drop the negated half and see whether anything was lost.
+
+### Dash-suppression rhythm
+
+Models tuned to avoid em dashes tend to avoid other punctuation too, leaving prose that runs on commas and full stops in a narrow band of 8 to 20 words per sentence. Wikipedia reports this with an "unreliable source" tag, so treat it as a hypothesis. The existing rhythm checks (`sentence_profile`, `burstiness`) already flag uniform length. The fix is the usual one: let the content set the sentence length.
+
+---
+
+## Historical tells
+
+Patterns this file used to list as live tells. Wikipedia and humanizer v4 now treat them as habits of older models, or as things people do too. Don't rewrite them on sight.
+
+- **Synonym cycling** (elegant variation). Older models carried a repetition penalty and renamed the subject every sentence ("the protagonist... the main character... the hero"). Current models rarely do it, and non-native writers avoid repetition for their own reasons. Still fix it when it confuses: pick the clearest term and repeat it.
+- **False ranges** ("from the Big Bang to the cosmic web"). humanizer dropped it in v3 and Wikipedia no longer lists it. Fix only when a plain list would say the same thing.
+- **Em dashes as a single-sighting tell.** Wikipedia files em-dash overuse under historical indicators (2022 to September 2026), though a July 2026 study it cites found Claude still uses them more than professional writers. Overuse is the signal. `writing_checks.py` reports dash counts as advisory and flags overuse; a profile whose absolute rules ban dashes runs the checker with `--dashes=ban`, which makes any dash a hard failure.
+- **Knowledge-cutoff lines and refusals** ("as of my last knowledge update", "as an AI language model"). Rare in current output but unmistakable, so the script still hard-fails them under `ai_artefacts`.
+
+Wikipedia also lists indicators that don't work: perfect grammar, formal or "bland" prose, a mix of casual and formal registers, transition words in isolation, and unsourced claims. None is evidence of AI on its own.
+
+---
+
 ## Detection heuristic
 
 When reviewing a piece of writing, check for these in order:
 
-1. **Characters:** Em dashes (—, –)? Curly quotes (" " ' ')?
-2. **Words:** Any Severity 1 red-flag words? More than two Severity 2 words in a paragraph? Copula avoidance ("serves as", "boasts")?
-3. **Phrases:** -ing phrase chains? Significance inflation? Filler phrases?
-4. **Sentences:** Binary contrasts? Sentence templates? Dramatic fragmentation? False ranges?
-5. **Paragraphs:** Generic-to-specific flow? Summary sentences? Escalation ladders? Synonym cycling?
-6. **Sections:** Transition slop? Inline-header lists? Boldface overuse?
-7. **Document:** Fake philosophical closer? Question restating? Hyphenated word pair overuse? Too-even paragraph lengths?
+1. **Leftovers:** Placeholders, leaked citation markup, the assistant talking about itself or about sources the reader never saw? Always fix.
+2. **Characters:** Dash overuse (or any dash, if the profile bans them)? Curly quotes mixed with straight?
+3. **Words:** Any Severity 1 red-flag words? More than two Severity 2 words in a paragraph? Copula avoidance ("serves as", "boasts")? Borrowed authority ("experts argue")?
+4. **Phrases:** -ing phrase chains? Significance inflation? Staged framing? Vague association?
+5. **Sentences:** Binary contrasts, in either direction? Sentence templates? Dramatic fragmentation? Arguing with no one?
+6. **Paragraphs:** Generic-to-specific flow? Summary sentences and one-line closers? Escalation ladders?
+7. **Sections:** Transition slop? Inline-header lists? Boldface overuse? Decorative headings? A heading echoed in the first sentence?
+8. **Document:** Fake philosophical closer? "Despite challenges" ending? Question restating? Writing about the document? Hyphenated word pair overuse? Too-even paragraph lengths?
 
 If you find hits at multiple levels, the piece needs a structural rewrite, not a word swap. Fixing the vocabulary without fixing the structure still reads as AI.
 

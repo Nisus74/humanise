@@ -131,6 +131,15 @@ def _evaluate_assertion(check_str, check_results, draft=""):
         "us_spelling_clean": ("us_spelling_clean", "pass"),
         "ause_spelling_clean": ("ause_spelling_clean", "pass"),
         "no_slop_openers": ("slop_opener", "pass"),
+        # Residue and sourcing detectors (ai_artefacts is hard; the rest are advisory).
+        "ai_artefacts_count": ("ai_artefacts", "count"),
+        "chatbot_residue_count": ("chatbot_residue", "count"),
+        "borrowed_authority_count": ("borrowed_authority", "count"),
+        "staged_framing_count": ("staged_framing", "count"),
+        "phantom_objection_count": ("phantom_objection", "count"),
+        "vague_association_count": ("vague_association", "count"),
+        "heading_title_case_count": ("heading_title_case", "count"),
+        "emoji_marker_count": ("emoji_markers", "count"),
         # Google Developer Documentation Style Guide overlay (style_guide="google").
         "em_dash_spaced_count": ("em_dash", "spaced_count"),
         "google_eg_ie_etc_count": ("google_eg_ie_etc", "count"),

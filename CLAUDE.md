@@ -38,12 +38,12 @@ The gate is runnable end to end via `/humanise improve` (benchmark, blind voice 
 npm run build                                  compile skill/ -> dist/<provider>/
 npm test                                       build, Node tests, Python selftest, package smoke test
 npm run test:engine                            held-in selftest (Python) only
-node cli/bin/cli.js detect <file> [dialect] [medium] [--style=google]    run the checker on a draft
+node cli/bin/cli.js detect <file> [dialect] [medium] [--formal] [--style=google] [--dashes=ban] [--openers=ban]    run the checker on a draft
 ```
 
 ## Conventions
 
-- **Three agent-guidance files, one rule set.** `CLAUDE.md` (here), `AGENTS.md` (Codex and others), and `GEMINI.md` (Gemini, Antigravity) each restate the body/soul rule, the "don't sweep code/config" rule, and how to run the checker. They drift: change a shared rule in one, change all three. Canonical checker entry point is `node cli/bin/cli.js detect` (it shells to `writing_checks.py`); `python3 skill/evals/assertions/writing_checks.py <file> <dialect> [medium] [formal] [style]` is the same checker without the CLI. `style` is `google` for documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise.
+- **Three agent-guidance files, one rule set.** `CLAUDE.md` (here), `AGENTS.md` (Codex and others), and `GEMINI.md` (Gemini, Antigravity) each restate the body/soul rule, the "don't sweep code/config" rule, and how to run the checker. They drift: change a shared rule in one, change all three. Canonical checker entry point is `node cli/bin/cli.js detect` (it shells to `writing_checks.py`); `python3 skill/evals/assertions/writing_checks.py <file> <dialect> [medium] [formal] [style] [--dashes=ban] [--openers=ban]` is the same checker without the CLI. `style` is `google` for documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise. Add `--dashes=ban` when the profile's absolute rules ban dashes; without it, dash counts are advisory. Add `--openers=ban` when the profile bans "I" or "This" sentence openers in formal channels; it takes effect with `formal`, and without it the opener count is advisory.
 - **Dogfood the prose.** Write the repo's own docs (README, `docs/`, this file) to humanise's standard: no em dashes or slop, and specifics over fluff. Run the checker on substantial docs before committing (`node cli/bin/cli.js detect <file>`). A writing tool whose own README reads like AI undercuts itself.
 - No new dependencies without a strong reason (CLI = Node built-ins; checker = Python stdlib).
 - Don't apply the prose sweep to code, config, or quoted material (see SKILL.md, "Boundaries").
