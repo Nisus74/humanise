@@ -53,6 +53,20 @@ SPAN_CHECKS = (
     "balanced_pairs",
     "ause_spelling_clean",
     "us_spelling_clean",
+    # Google Developer Documentation Style Guide overlay (only present when a
+    # span was checked with style_guide="google"; a no-op otherwise since
+    # results.get(name) returns None and is skipped below).
+    "google_eg_ie_etc",
+    "google_timeless_words",
+    "google_please",
+    "google_click_on",
+    "google_exclamation",
+    "google_optional_plural_parens",
+    "google_ampersand",
+    "google_ellipsis",
+    "google_three_word_contraction",
+    "google_and_or",
+    "inclusive_language",
 )
 
 STOPWORDS = frozenset(

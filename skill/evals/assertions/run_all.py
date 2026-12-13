@@ -131,6 +131,20 @@ def _evaluate_assertion(check_str, check_results, draft=""):
         "us_spelling_clean": ("us_spelling_clean", "pass"),
         "ause_spelling_clean": ("ause_spelling_clean", "pass"),
         "no_slop_openers": ("slop_opener", "pass"),
+        # Google Developer Documentation Style Guide overlay (style_guide="google").
+        "em_dash_spaced_count": ("em_dash", "spaced_count"),
+        "google_eg_ie_etc_count": ("google_eg_ie_etc", "count"),
+        "google_timeless_words_count": ("google_timeless_words", "count"),
+        "google_please_count": ("google_please", "count"),
+        "google_click_on_count": ("google_click_on", "count"),
+        "inclusive_language_count": ("inclusive_language", "count"),
+        "google_exclamation_count": ("google_exclamation", "count"),
+        "google_optional_plural_parens_count": ("google_optional_plural_parens", "count"),
+        "google_ampersand_count": ("google_ampersand", "count"),
+        "google_ellipsis_count": ("google_ellipsis", "count"),
+        "google_three_word_contraction_count": ("google_three_word_contraction", "count"),
+        "google_and_or_count": ("google_and_or", "count"),
+        "google_heading_title_case_count": ("google_heading_title_case", "count"),
     }
 
     def value_of(name):
@@ -208,7 +222,10 @@ def grade_one(eval_def, draft_path):
     audience = eval_def.get("audience_tag", "aus")
     medium = eval_def.get("medium", "plain")
     formal = bool(eval_def.get("formal_channel", False))
-    checks = all_checks(draft, audience_tag=audience, medium=medium, formal=formal)
+    style_guide = eval_def.get("style_guide")
+    checks = all_checks(
+        draft, audience_tag=audience, medium=medium, formal=formal, style_guide=style_guide
+    )
 
     results = []
     for a in eval_def.get("assertions", []):

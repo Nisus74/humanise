@@ -172,8 +172,12 @@ Surface similarity without those decisions is imitation, not voice.
 **Mechanical last.** Run the checker on substantial prose:
 
 ```sh
-python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium]
+python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style]
 ```
+
+`style` is `google` for documentation deliverables following the Google Developer
+Documentation Style Guide; see `references/technical-writing.md` and
+`references/google-style-guide.md`. Omit it for everything else.
 
 Fix hard failures. Treat numeric and stylistic signals as prompts for review, never quotas. A natural
 piece may contain no visible dialect marker, few contractions, a factual list of three items or a

@@ -140,7 +140,7 @@ See [Commands and modes](https://github.com/Nisus74/humanise/blob/main/docs/comm
 humanise install --provider=<name> [--global|--project]
 humanise doctor --provider=<name> [--global|--project]
 humanise init [--provider=<name>] [--global|--project]
-humanise detect <file> [dialect] [medium]
+humanise detect <file> [dialect] [medium] [--style=google]
 humanise voiceprint <file>
 humanise voiceprint --build
 humanise voiceprint --status

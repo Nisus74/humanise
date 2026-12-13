@@ -118,6 +118,7 @@ def main():
                 ev.get("audience_tag", "aus"),
                 medium=ev.get("medium", "plain"),
                 formal=bool(ev.get("formal_channel")),
+                style_guide=ev.get("style_guide"),
             )
             for a in ev["assertions"]:
                 _, detail = _evaluate_assertion(a["check"], checks, draft=dummy)
@@ -302,6 +303,244 @@ def main():
     check(paras["paragraph_shape"]["similar_runs"] >= 1, "paragraph-shape uniformity flagged (advisory)")
     binc = all_checks("It's not about speed, it's about trust on every call we make.", "aus")
     check(binc["binary_contrast_density"]["count"] >= 1, "binary contrast counted by the density view")
+
+    print("== code-span stripping (prerequisite for google-mode checks) ==")
+    coded = all_checks(
+        "Run `git branch -D master` before you push. The `color_map` config "
+        "still uses the old spelling in code, and that's fine.",
+        "aus",
+    )
+    check(
+        coded["inclusive_language"]["count"] == 0,
+        "inclusive-language term inside inline code is not flagged",
+    )
+    check(
+        coded["ause_spelling_clean"]["pass"],
+        "US spelling inside inline code does not leak into the AusE check",
+    )
+
+    print("== em/en dash: relax-and-tighten under style_guide='google' ==")
+    spaced_em = "The result — a cleaner pipeline — shipped."
+    check(not all_checks(spaced_em, "aus")["em_dash"]["pass"], "spaced em dash fails outside google mode")
+    check(
+        not all_checks(spaced_em, "aus", style_guide="google")["em_dash"]["pass"],
+        "spaced em dash still fails in google mode",
+    )
+    unspaced_em = "To indicate a break in the flow—or an interruption—use an em dash."
+    check(
+        not all_checks(unspaced_em, "aus")["em_dash"]["pass"],
+        "unspaced em dash still fails outside google mode (unchanged default)",
+    )
+    check(
+        all_checks(unspaced_em, "aus", style_guide="google")["em_dash"]["pass"],
+        "unspaced em dash passes in google mode",
+    )
+    ranged = "The trial window ran 2015–18 across every site."
+    check(all_checks(ranged, "aus")["en_dash_non_range"]["pass"], "en dash in a range is allowed by default")
+    check(
+        not all_checks(ranged, "aus", style_guide="google")["en_dash_non_range"]["pass"],
+        "en dash in a range fails in google mode (Google bans en dashes outright)",
+    )
+
+    print("== Google Developer Documentation Style Guide overlay (style_guide='google') ==")
+    eg = all_checks(
+        "Add a retry, e.g. exponential backoff, before failing. Configure the "
+        "timeout, i.e. the value in ms, and clean up temp files, etc.",
+        "aus",
+        style_guide="google",
+    )
+    check(eg["google_eg_ie_etc"]["count"] == 3, f"e.g./i.e./etc. all counted (got {eg['google_eg_ie_etc']['found']})")
+    eg_guard = all_checks(
+        "For example, add a retry before failing. That is, set the timeout in "
+        "milliseconds, and clean up temp files and other artifacts.",
+        "aus",
+        style_guide="google",
+    )
+    check(eg_guard["google_eg_ie_etc"]["pass"], "'for example'/'that is' phrasing does not false-fire")
+
+    timeless = all_checks(
+        "Currently, the retry queue polls every 30 seconds. At present, "
+        "there's no backoff, and we'll fix that in the future.",
+        "aus",
+        style_guide="google",
+    )
+    check(not timeless["google_timeless_words"]["pass"], "timeless-word cluster flagged")
+    check(
+        "google_timeless_words" in timeless["_summary"]["advisory_flagged"],
+        "timeless-word flag is advisory",
+    )
+    check(
+        "google_timeless_words" not in timeless["_summary"]["failed"],
+        "timeless-word flag never gates the piece [Goodhart guard]",
+    )
+    timeless_guard = all_checks("The latest release fixes the timeout bug.", "aus", style_guide="google")
+    check(timeless_guard["google_timeless_words"]["pass"], "a single timeless word does not flag")
+
+    please = all_checks(
+        "Please note that the migration requires a maintenance window. "
+        "Please back up the database first.",
+        "aus",
+        style_guide="google",
+    )
+    check(please["google_please"]["count"] == 2, "every 'please' counted, including 'please note'")
+    please_guard = all_checks(
+        "Back up the database before running the migration. Confirm the "
+        "maintenance window with the on-call engineer.",
+        "aus",
+        style_guide="google",
+    )
+    check(please_guard["google_please"]["pass"], "correct imperative phrasing has no 'please'")
+
+    click = all_checks(
+        "Click on the Deploy button, then click on Confirm to finish the rollout.",
+        "aus",
+        style_guide="google",
+    )
+    check(click["google_click_on"]["count"] == 2, "both 'click on' instances counted")
+    click_guard = all_checks("Click the Deploy button, then confirm the rollout.", "aus", style_guide="google")
+    check(click_guard["google_click_on"]["pass"], "'click' without 'on' does not flag")
+
+    incl_text = (
+        "Add the new IP range to the whitelist and drop the old blacklist "
+        "rule. The replication job still talks to a slave node in us-west."
+    )
+    incl_default = all_checks(incl_text, "aus")
+    check(incl_default["inclusive_language"]["count"] == 3, "whitelist/blacklist/slave all counted")
+    check(incl_default["inclusive_language"]["advisory"], "inclusive-language check is advisory outside google mode")
+    check(
+        "inclusive_language" in incl_default["_summary"]["advisory_flagged"],
+        "inclusive-language flag surfaces even in default mode",
+    )
+    check(
+        "inclusive_language" not in incl_default["_summary"]["failed"],
+        "inclusive-language never hard-gates outside google mode [Goodhart guard]",
+    )
+    incl_google = all_checks(incl_text, "aus", style_guide="google")
+    check(
+        "inclusive_language" in incl_google["_summary"]["failed"],
+        "inclusive-language hard-gates in google mode (same text, mode promotes severity)",
+    )
+    incl_guard = all_checks(
+        "Add the new IP range to the allowlist and drop the old denylist "
+        "rule. The replication job still talks to a replica node in us-west.",
+        "aus",
+        style_guide="google",
+    )
+    check(incl_guard["inclusive_language"]["pass"], "the inclusive replacement terms never flag")
+
+    excl = all_checks("Run the migration now! Don't forget to check the logs!", "aus", style_guide="google")
+    check(excl["google_exclamation"]["count"] == 2, "both exclamation marks counted")
+    excl_guard = all_checks(
+        "Run the migration now. Check the logs afterward. See the diagram "
+        "below: ![Pipeline diagram](./diagram.png)\n\n> [!WARNING]\n"
+        "This step is destructive.",
+        "aus",
+        style_guide="google",
+    )
+    check(
+        excl_guard["google_exclamation"]["pass"],
+        "markdown image syntax and a [!WARNING] admonition are not mistaken for '!'",
+    )
+
+    plural = all_checks(
+        "Provide the API key(s) for each environment. Delete the temp "
+        "file(s) before redeploying.",
+        "aus",
+        style_guide="google",
+    )
+    check(plural["google_optional_plural_parens"]["count"] == 2, "both '(s)' occurrences counted")
+    plural_guard = all_checks(
+        "Provide the API keys for each environment (one per service). "
+        "Delete the temp files before redeploying.",
+        "aus",
+        style_guide="google",
+    )
+    check(plural_guard["google_optional_plural_parens"]["pass"], "plain plurals do not flag")
+
+    amp = all_checks(
+        "Configure trust & safety settings before you configure billing & invoicing.",
+        "aus",
+        style_guide="google",
+    )
+    check(not amp["google_ampersand"]["pass"], "spaced ampersands used as 'and' are flagged")
+    check("google_ampersand" in amp["_summary"]["advisory_flagged"], "ampersand flag is advisory")
+    amp_guard = all_checks(
+        "AT&T and R&D both use unspaced ampersands in their brand names, "
+        "which this check correctly ignores.",
+        "aus",
+        style_guide="google",
+    )
+    check(amp_guard["google_ampersand"]["pass"], "unspaced brand-style ampersands are ignored")
+
+    ell = all_checks("The migration ran for a while… then it stalled.", "aus", style_guide="google")
+    check(not ell["google_ellipsis"]["pass"], "the ellipsis glyph is flagged")
+    ell_guard = all_checks("The migration ran for a while... then it stalled.", "aus", style_guide="google")
+    check(ell_guard["google_ellipsis"]["pass"], "three literal periods do not flag")
+
+    triple = all_checks(
+        "We shouldn't've shipped the migration on a Friday; we wouldn't've "
+        "hit this if we'd waited.",
+        "aus",
+        style_guide="google",
+    )
+    check(triple["google_three_word_contraction"]["count"] == 2, "both triple contractions counted")
+    triple_guard = all_checks(
+        "We shouldn't have shipped the migration on a Friday; we wouldn't "
+        "have hit this if we'd waited.",
+        "aus",
+        style_guide="google",
+    )
+    check(triple_guard["google_three_word_contraction"]["pass"], "ordinary contractions do not flag")
+
+    andor = all_checks("Restart the service and/or clear the cache before retrying.", "aus", style_guide="google")
+    check(not andor["google_and_or"]["pass"], "'and/or' is flagged")
+    andor_guard = all_checks(
+        "Restart the service, clear the cache, or do both, before retrying.",
+        "aus",
+        style_guide="google",
+    )
+    check(andor_guard["google_and_or"]["pass"], "spelled-out alternatives do not flag")
+
+    heading = all_checks(
+        "## Configure The AWS Lambda Function\n\nEnough body text here to give "
+        "this fixture a real paragraph for the checker to parse cleanly.",
+        "aus",
+        style_guide="google",
+    )
+    check(not heading["google_heading_title_case"]["pass"], "a Title Case heading is flagged")
+    check(
+        "google_heading_title_case" in heading["_summary"]["advisory_flagged"],
+        "heading-case flag is advisory",
+    )
+    heading_guard = all_checks(
+        "## Set up your API key\n\nEnough body text here to give this fixture "
+        "a real paragraph for the checker to parse cleanly.",
+        "aus",
+        style_guide="google",
+    )
+    check(
+        heading_guard["google_heading_title_case"]["pass"],
+        "a sentence-case heading with an acronym does not flag",
+    )
+
+    dense_em = "One idea — stated plainly — leads to another — and another — before the section ends. " * 3
+    density = all_checks(dense_em, "aus", style_guide="google")
+    check(not density["google_em_dash_density"]["pass"], "clustered em dashes flagged in google mode (advisory)")
+    check(
+        "google_em_dash_density" in density["_summary"]["advisory_flagged"],
+        "em-dash density flag is advisory",
+    )
+    check(
+        "google_em_dash_density" not in density["_summary"]["failed"],
+        "em-dash density never hard-gates [Goodhart guard]",
+    )
+    sparse_em = "One idea — stated plainly — leads to the next step in the plan for this quarter and beyond."
+    check(all_checks(sparse_em, "aus", style_guide="google")["google_em_dash_density"]["pass"], "a couple of em dashes does not flag density")
+
+    # Every google-gated key must be absent when style_guide is omitted, so
+    # every existing caller/eval resolves identically (tier-2 gate contract).
+    default_mode = all_checks("Add a retry, e.g. exponential backoff, before failing.", "aus")
+    check("google_eg_ie_etc" not in default_mode, "google-gated keys are absent entirely when style_guide is omitted")
 
     print("== formal channel + docx medium coverage ==")
     formal_open = all_checks("I am writing to express my interest. I have led three teams.", "aus", formal=True)

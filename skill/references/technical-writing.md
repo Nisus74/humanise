@@ -197,6 +197,18 @@ Covered in detail in `channel-playbooks.md`. Short summary here:
 
 ---
 
+## Documentation deliverables (Google style)
+
+READMEs, API and reference docs, user or product documentation, help articles, runbooks and operational docs, and RFCs/PRDs when the user wants Google-style formatting: apply `references/google-style-guide.md` on top of the rules above. It doesn't apply to commit messages, PR descriptions or ADRs; those keep the formats already defined in this file.
+
+When drafting or reviewing this kind of deliverable, run the checker's Step 6 verification with the style argument set:
+
+```sh
+python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] google
+```
+
+That turns on a curated set of Google-specific hard and advisory checks (e.g./i.e./etc., "please", "click on", exclamation marks, and more; see the mapping table at the end of `google-style-guide.md`) and relaxes the em-dash rule to Google's own convention: unspaced em dashes for a genuine break in the sentence are allowed, spaced ones still fail.
+
 ## General principle
 
 Technical writing trades ornamentation for precision. The reader is deciding whether to merge, deploy, trust, or approve. Every word should help them decide.
