@@ -16,7 +16,7 @@ If a change only helps one person's writing, it's a profile change (their fork).
 - `scripts/build.mjs`: compiles `skill/` into `dist/<provider>/`. **`dist/` is generated; never hand-edit it.** Edit `skill/` and rebuild.
 - `docs/`: `getting-started.md`, `claude-desktop.md`, `SETUP.md`, `body-and-soul.md`, `platforms.md`, `DEVELOP.md`.
 - The detector is Python (`skill/evals/assertions/writing_checks.py`), standard library only. The CLI shells to it; it is not ported to JS.
-- Tests and evals live in `skill/evals/assertions/`: `selftest.py` is the held-in battery (`npm test`); `run_all.py` runs the full `evals.json` suite into `benchmark.json`. (Top-level `tests/` is a placeholder.)
+- Tests and evals live in `skill/evals/assertions/`: `selftest.py` is the held-in battery (`npm run test:engine`); `run_all.py` runs the full `evals.json` suite into `benchmark.json`. Top-level `tests/` holds the Node test suite (`npm run test:node`) and the package smoke test (`npm run test:package`).
 - `skill/config.example.yml`: the per-user engine config to copy to `skill/config.yml` (gitignored). Sets dialect, register, channels and a custom slop overlay.
 - `.claude-plugin/plugin.json`: the plugin manifest. Release-critical; verify it and the per-harness skill paths before publishing.
 
@@ -24,7 +24,7 @@ If a change only helps one person's writing, it's a profile change (their fork).
 
 Every engine change clears the gate in `skill/evals/self-harness-loop.md`:
 
-1. **Held-in green:** `npm test` (the Python selftest) passes. Add a fixture if you add a detector.
+1. **Held-in green:** `npm test` passes (it runs the build, the Node tests, the Python selftest and the package smoke test). Add a fixture if you add a detector.
 2. **Held-out not regressed:** the pairwise voice test (`skill/evals/indistinguishability.md`) and the reserved fixtures in `skill/evals/holdout-evals.json` do not get worse. Never tune a change against the holdout file; it exists to catch tuning-to-the-battery.
 3. **Auditable:** add a `skill/CHANGELOG.md` entry (target, surface, evidence, eval result).
 
@@ -36,7 +36,8 @@ The gate is runnable end to end via `/humanise improve` (benchmark, blind voice 
 
 ```
 npm run build                                  compile skill/ -> dist/<provider>/
-npm test                                       held-in selftest (Python)
+npm test                                       build, Node tests, Python selftest, package smoke test
+npm run test:engine                            held-in selftest (Python) only
 node cli/bin/cli.js detect <file> [dialect] [medium]    run the checker on a draft
 ```
 
@@ -45,6 +46,6 @@ node cli/bin/cli.js detect <file> [dialect] [medium]    run the checker on a dra
 - **Three agent-guidance files, one rule set.** `CLAUDE.md` (here), `AGENTS.md` (Codex and others), and `GEMINI.md` (Gemini, Antigravity) each restate the body/soul rule, the "don't sweep code/config" rule, and how to run the checker. They drift: change a shared rule in one, change all three. Canonical checker entry point is `node cli/bin/cli.js detect` (it shells to `writing_checks.py`); `python3 skill/evals/assertions/writing_checks.py <file> <dialect> [medium]` is the same checker without the CLI.
 - **Dogfood the prose.** Write the repo's own docs (README, `docs/`, this file) to humanise's standard: no em dashes or slop, and specifics over fluff. Run the checker on substantial docs before committing (`node cli/bin/cli.js detect <file>`). A writing tool whose own README reads like AI undercuts itself.
 - No new dependencies without a strong reason (CLI = Node built-ins; checker = Python stdlib).
-- Don't apply the prose sweep to code, config, or quoted material (see SKILL.md, "When to apply").
+- Don't apply the prose sweep to code, config, or quoted material (see SKILL.md, "Boundaries").
 - Rules live in `references/` and detectors in `writing_checks.py`; subagents in `agents/`.
-- Add a provider: a row in `cli/providers.mjs` (`PROVIDERS` and `DETECT`), then rebuild.
+- Add a provider: an entry in `PROVIDERS` in `cli/providers.mjs` (install paths, detection `markers`, `invoke` text), then rebuild.
