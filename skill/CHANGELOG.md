@@ -2,6 +2,39 @@
 
 Auditable lineage of engine changes, per `evals/self-harness-loop.md`. Each entry names the target, surface, evidence, and eval result. Newest first.
 
+## 2026-08-18: Google Developer Documentation Style Guide alignment
+
+**Target:** engineering/technical-documentation output had no grounding in a named external style
+standard, and the checker had no documentation-specific or code-fence-aware rules: a code sample
+in a technical draft could false-positive on prose/dialect checks with no exemption. **Surface:**
+(1) added `_strip_code_spans` (fenced and inline code) and wired it into `all_checks()` and
+`voiceprint_features()`; (2) added an opt-in `style_guide` parameter to `all_checks()` and twelve
+new google-gated detectors (`google_eg_ie_etc_count`, `google_timeless_words`,
+`google_please_count`, `google_click_on_count`, `google_exclamation_count`,
+`google_optional_plural_parens_count`, `google_ampersand_count`, `google_ellipsis_count`,
+`google_three_word_contraction_count`, `google_and_or_count`, `google_heading_title_case`,
+`google_em_dash_density`) plus one unconditional advisory (`inclusive_language_count`, promoted to
+hard in google mode) in `writing_checks.py`; (3) relaxed-and-tightened em/en-dash handling in
+google mode (unspaced em dashes allowed, spaced ones and en-dash-in-a-range still fail); (4) added
+`references/google-style-guide.md` and wired it from `references/technical-writing.md` and
+`SKILL.md`'s Step 6; (5) exposed `--style=google` in `cli/bin/cli.js detect`; (6) added fixtures to
+`selftest.py`, `lookups` rows and `style_guide` threading to `run_all.py`, and three new
+`evals.json` fixtures (ids 13-15) exercising google mode; (7) updated the checker-invocation lines
+in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `README.md` and `docs/`. **Evidence:** direct user
+request to align engineering-output writing with the Google Developer Documentation Style Guide
+(developers.google.com/style, read in full, current to its 2026-07-07 revision), with explicit
+user decisions on em-dash policy (relax unspaced, tighten spaced) and coverage scope (curated
+detectors plus full editorial coverage, not maximal mechanical enforcement of the ~600-entry word
+list or grammar-judgement rules). **Result:** `npm test` green, including all new fixtures;
+`node scripts/check-version-sync.mjs` passes. **Gate:** tier 2 (detector/structural change): every
+new check is opt-in behind `style_guide="google"` except one unconditional advisory key
+(`inclusive_language_count`), so held-out material's pass/fail is unchanged by construction; the
+code-fence strip is a confirmed no-op on every existing held-in/held-out fixture (grepped, none
+contain backticks or `~~~`). Confirmed with a full `selftest.py` run rather than a paid
+indistinguishability judge pass, consistent with the 2026-07-08 entry's precedent for additive,
+opt-in harness changes. **Sync flag:** `writing_checks.py` is shared with the maintainer's private
+working skill per `CLAUDE.local.md`; re-apply the genericise transform when syncing.
+
 ## 2026-07-14: beginner install and configuration guide
 
 **Target:** first-time users could install the package but had no complete path from "what is a skill?"

@@ -34,6 +34,29 @@ def strip_sweep_ignore(draft):
     return SWEEP_IGNORE_RE.sub(" ", draft)
 
 
+# Fenced code blocks (``` or ~~~, backreferenced so the closing fence must
+# match the opener) and inline `code` spans. Every word/pattern scan below
+# runs on stripped text so identifiers, CLI commands and code samples in
+# technical drafts never trip prose-word, dialect or inclusive-language
+# checks. Deliberately does NOT handle 4-space-indented code blocks (collides
+# too easily with nested-list continuation text) or inline spans that cross a
+# newline.
+FENCED_CODE_RE = re.compile(
+    r"^[ \t]{0,3}(`{3,}|~{3,})[^\n]*\n.*?^[ \t]{0,3}\1[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+
+
+def _strip_code_spans(text):
+    """Blank fenced code blocks and inline code spans. Fenced blocks strip
+    first so their own backtick/tilde runs aren't misread as inline
+    delimiters on the second pass."""
+    text = FENCED_CODE_RE.sub(" ", text)
+    text = INLINE_CODE_RE.sub(" ", text)
+    return text
+
+
 SEVERITY_1_SLOP = [
     "delve",
     "tapestry",
@@ -378,6 +401,103 @@ CONTRACTION_RES = [re.compile(p, re.IGNORECASE) for p in CONTRACTIONS]
 
 
 # ---------------------------------------------------------------------------
+# Google Developer Documentation Style Guide overlay (developers.google.com/
+# style). Every check built from these constants is gated behind
+# style_guide=="google" in all_checks(), except inclusive_language_count,
+# which is always present but only HARD in google mode. Defaults preserve
+# every existing caller's behaviour exactly when style_guide is omitted. See
+# references/google-style-guide.md for the editorial guidance these detectors
+# don't cover.
+# ---------------------------------------------------------------------------
+
+# "e.g."/"i.e."/"etc." end in a period, a non-word character, so the shared
+# _term_re helper's trailing \b can never match here (a word boundary needs a
+# word-char/non-word-char transition, and period-then-space is non-word-then-
+# non-word). Bespoke regexes with a trailing (?!\w) instead.
+GOOGLE_LATIN_ABBREV_RES = {
+    "e.g.": re.compile(r"\be\.g\.(?!\w)", re.IGNORECASE),
+    "i.e.": re.compile(r"\bi\.e\.(?!\w)", re.IGNORECASE),
+    "etc.": re.compile(r"\betc\.(?!\w)", re.IGNORECASE),
+}
+
+# Google's "timeless documentation" word list, pruned. The full list also
+# includes now/new/newer/old/older/existing; those are dropped here because
+# they're among the most common words in English and their timelessness-
+# anchoring sense can't be distinguished from an ordinary sense ("create a
+# new branch") without grammatical judgement that lives in
+# references/google-style-guide.md instead.
+GOOGLE_TIMELESS_TERMS = [
+    "currently",
+    "presently",
+    "at present",
+    "as of this writing",
+    "in the future",
+    "does not yet",
+    "doesn't yet",
+    "soon",
+    "eventually",
+    "latest",
+]
+
+PLEASE_RE = re.compile(r"\bplease\b", re.IGNORECASE)
+PLEASE_NOTE_RE = re.compile(r"\bplease note\b", re.IGNORECASE)
+
+CLICK_ON_RE = re.compile(r"\bclick(s|ed|ing)?\s+on\b", re.IGNORECASE)
+
+# Inclusive-language terms genuinely absent from the engine before this
+# change (confirmed by grep). "slave" alone covers the paired master/slave
+# case too, since slave alone already fails regardless of master's presence.
+# "master" alone is deliberately excluded -- Google's own guidance for it is
+# "use with caution", not "don't use", and it's genuinely context-dependent
+# (git branch, DB replication, a degree, a key); that nuance lives in
+# references/google-style-guide.md instead.
+INCLUSIVE_LANGUAGE_TERMS = [
+    "whitelist", "whitelisted", "whitelisting", "whitelists",
+    "white list", "white-list", "white-listed", "white-listing",
+    "blacklist", "blacklisted", "blacklisting", "blacklists",
+    "black list", "black-list", "black-listed", "black-listing",
+    "slave",
+]
+MASTER_RE = re.compile(r"\bmaster\b", re.IGNORECASE)
+
+# Excludes markdown image syntax (![alt](url)) and GitHub-style admonitions
+# (> [!NOTE], > [!WARNING]) so PR-description and runbook callout blocks
+# don't false-fire.
+EXCLAMATION_RE = re.compile(r"(?<!\[)!(?!\[)")
+
+# No trailing \b -- "(s)" ends in ")", a non-word character, the same trap as
+# the Latin abbreviations above.
+OPTIONAL_PLURAL_RE = re.compile(r"\b\w+\(s\)")
+
+# Scoped to SPACED ampersands only ("trust & safety"), mirroring the file's
+# existing spaced-vs-unspaced convention (spaced_hyphen_dash, em/en dash).
+# Unspaced ampersands (AT&T, R&D, Q&A) are almost always abbreviations or
+# brand names, not "&" standing in for "and", and are deliberately ignored.
+AMPERSAND_RE = re.compile(r"(?<=[a-zA-Z])\s&\s(?=[a-zA-Z])")
+
+GOOGLE_THREE_WORD_CONTRACTIONS = [
+    "shouldn't've", "wouldn't've", "couldn't've", "mustn't've",
+    "needn't've", "oughtn't've", "mightn't've", "can't've", "won't've", "shan't've",
+]
+
+AND_OR_RE = re.compile(r"\band/or\b", re.IGNORECASE)
+
+# Heading Title Case detector. A full proper-noun-vs-title-case distinction
+# needs a dictionary this file doesn't have (a heading full of legitimate
+# product names looks identical to Title Case at the word-shape level).
+# Instead this keys off a small closed set of function words that are never
+# correctly capitalised outside the sentence-initial position in true
+# sentence case, whatever else is in the heading. ALL-CAPS tokens (acronyms)
+# are skipped. ATX headings only, matching _strip_frontmatter_headers' own
+# ATX-only scope.
+GOOGLE_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
+TITLE_CASE_TELLTALE_WORDS = {
+    "a", "an", "the", "and", "or", "but", "nor", "for", "of", "in", "on",
+    "at", "to", "from", "with", "by", "as", "your", "is", "are",
+}
+
+
+# ---------------------------------------------------------------------------
 # Shared helpers. These scan/strip idioms recur across many checks; keeping one
 # copy each stops the checks drifting apart.
 # ---------------------------------------------------------------------------
@@ -607,12 +727,49 @@ def _sentences(draft):
     return tuple(cleaned)
 
 
-def em_dash_count(draft):
+def em_dash_count(draft, style_guide=None):
     count = draft.count("—")  # em dash
+    spaced = len(re.findall(r"(?<=\s)—|—(?=\s)", draft))
+    unspaced = count - spaced
+    if style_guide == "google":
+        # Google endorses unspaced em dashes for a sentence break or
+        # interruption ("use an em dash...don't put a space before or after
+        # it"), but a spaced em dash is never correct under that rule.
+        ok = spaced == 0
+        details = (
+            f"{count} em dash(es): {spaced} spaced (fails google style), "
+            f"{unspaced} unspaced (allowed)" if count else "no em dashes"
+        )
+    else:
+        ok = count == 0
+        details = f"{count} em dash(es) found" if count else "no em dashes"
     return {
         "count": count,
-        "pass": count == 0,
-        "details": f"{count} em dash(es) found" if count else "no em dashes",
+        "spaced_count": spaced,
+        "unspaced_count": unspaced,
+        "pass": ok,
+        "details": details,
+    }
+
+
+def google_em_dash_density(draft):
+    """Advisory density view, mirrors binary_contrast_density's per-1000-word
+    convention. Google mode only: outside google mode em_dash_count hard-fails
+    on any presence, so a density signal there could only ever fire alongside
+    an already-failing hard check -- permanently redundant output. In google
+    mode, presence is fine (see em_dash_count above), so density becomes the
+    only signal that overuse is happening; Google's own examples show sparing
+    use even though the rule doesn't forbid it."""
+    count = draft.count("—")
+    words = _draft_words(draft)
+    per_1000 = round(count / words * 1000, 2) if words else 0
+    flagged = count >= 3 if words < 300 else per_1000 > 5.0
+    return {
+        "count": count,
+        "per_1000_words": per_1000,
+        "pass": not flagged,
+        "advisory": True,
+        "details": f"{count} em dash(es), {per_1000} per 1000 words",
     }
 
 
@@ -681,6 +838,218 @@ def curly_quote_count(draft, medium="plain"):
         "count": curly,
         "pass": curly == 0,
         "details": f"{curly} curly quote character(s)" if curly else "no curly quotes",
+    }
+
+
+def google_eg_ie_etc_count(draft):
+    """Google: 'Don't use i.e. or e.g.; use "that is" or "for example"
+    instead' and 'Avoid etc. ... wherever possible.' Bespoke regexes, not the
+    shared _count_terms/_term_re helper -- these terms end in '.', where a
+    trailing \\b never matches (see GOOGLE_LATIN_ABBREV_RES)."""
+    found = Counter()
+    for term, pattern in GOOGLE_LATIN_ABBREV_RES.items():
+        n = len(pattern.findall(draft))
+        if n:
+            found[term] = n
+    total = sum(found.values())
+    return {
+        "count": total,
+        "pass": total == 0,
+        "found": dict(found),
+        "details": f"Google Latin-abbreviation count: {total} {dict(found)}"
+        if found
+        else "clean",
+    }
+
+
+def google_timeless_words(draft):
+    """Advisory: Google's 'timeless documentation' guidance bans words that
+    anchor content to a point in time. Cluster threshold (<2), not zero: even
+    in google mode a single legitimate use ('the latest release fixes...') is
+    completely normal technical narration; only clustering is the real
+    anchoring tell. Mirrors approximation_hedges/dead_verb_density's existing
+    advisory-cluster design."""
+    normalised = draft.replace("’", "'")
+    found = _count_terms(normalised.lower(), GOOGLE_TIMELESS_TERMS)
+    total = sum(found.values())
+    return {
+        "count": total,
+        "pass": total < 2,
+        "found": dict(found),
+        "advisory": True,
+        "details": f"{total} timeless-documentation word(s): {dict(found)}"
+        if found
+        else "clean",
+    }
+
+
+def google_please_count(draft):
+    """Google: don't use 'please' in the normal course of instructions
+    ('Don't use please note'; reserve 'please' for a genuine request for
+    permission or forgiveness). Zero-tolerance: the permission/forgiveness
+    exception routes through the existing <!--sweep-ignore--> mechanism, same
+    as every other deliberate exception in this file, rather than new
+    heuristics."""
+    hits = PLEASE_RE.findall(draft)
+    note_hits = len(PLEASE_NOTE_RE.findall(draft))
+    total = len(hits)
+    return {
+        "count": total,
+        "please_note_count": note_hits,
+        "pass": total == 0,
+        "details": f"{total} 'please' occurrence(s) ({note_hits} 'please note')"
+        if total
+        else "clean",
+    }
+
+
+def google_click_on_count(draft):
+    """Google: 'Don't use click on.' Covers inflected forms (clicked/
+    clicking/clicks on)."""
+    n = len(CLICK_ON_RE.findall(draft))
+    return {
+        "count": n,
+        "pass": n == 0,
+        "details": f"{n} 'click(ed/ing) on' occurrence(s)" if n else "clean",
+    }
+
+
+def inclusive_language_count(draft, hard=False):
+    """Google/industry-baseline inclusive-language terms genuinely absent
+    from the engine before this change. Unconditional key, advisory by
+    default: an unconditional engine-wide HARD fail would conflict with the
+    held-out voice-fidelity gate in evals/self-harness-loop.md (a user's real
+    corpus might casually say 'can you whitelist my IP' in Slack). Promoted
+    to hard only under style_guide="google", where the stricter documentation
+    register makes the hard gate appropriate."""
+    lower = draft.lower()
+    found = _count_terms(lower, INCLUSIVE_LANGUAGE_TERMS)
+    total = sum(found.values())
+    return {
+        "count": total,
+        "found": dict(found),
+        "master_co_occurs": bool(MASTER_RE.search(draft)),
+        "pass": total == 0,
+        "advisory": not hard,
+        "details": f"{total} inclusive-language term(s): {dict(found)}"
+        if found
+        else "clean",
+    }
+
+
+def google_exclamation_count(draft):
+    """Google bans '!' outright in concept/reference docs and discourages it
+    in procedural topics; the checker has no doc-type axis, so this collapses
+    to the stricter, doc-type-independent rule: zero tolerance in google
+    mode. Safe collapse because Google never encourages '!' in any technical
+    doc type. Excludes markdown image syntax and GitHub-style admonition
+    callouts ([!NOTE], [!WARNING]) so PR-description and runbook callout
+    blocks don't false-fire. A deliberate safety-critical callout routes
+    through <!--sweep-ignore-->, same as every other exception here."""
+    n = len(EXCLAMATION_RE.findall(draft))
+    return {
+        "count": n,
+        "pass": n == 0,
+        "details": f"{n} exclamation mark(s)" if n else "clean",
+    }
+
+
+def google_optional_plural_parens_count(draft):
+    """Google: 'Don't use parentheses to indicate optional plurals' (e.g.
+    'API key(s)'). No trailing \\b -- see OPTIONAL_PLURAL_RE."""
+    n = len(OPTIONAL_PLURAL_RE.findall(draft))
+    return {
+        "count": n,
+        "pass": n == 0,
+        "details": f"{n} optional-plural '(s)' occurrence(s)" if n else "clean",
+    }
+
+
+def google_ampersand_count(draft):
+    """Advisory: Google bans '&' for 'and' in headings/text/nav/TOC, except
+    literal UI-element names that contain '&' -- an exception this regex
+    cannot resolve (it can't tell a described action from a quoted label),
+    which is why this is advisory, not hard. Scoped to spaced ampersands
+    only; see AMPERSAND_RE."""
+    n = len(AMPERSAND_RE.findall(draft))
+    return {
+        "count": n,
+        "pass": n == 0,
+        "advisory": True,
+        "details": f"{n} spaced ampersand(s) used as 'and'" if n else "clean",
+    }
+
+
+def google_ellipsis_count(draft):
+    """Google prefers three periods '...' over the single-character ellipsis
+    glyph '…' (U+2026)."""
+    count = draft.count("…")
+    return {
+        "count": count,
+        "pass": count == 0,
+        "details": f"{count} ellipsis character(s) (…); use three periods (...)"
+        if count
+        else "clean",
+    }
+
+
+def google_three_word_contraction_count(draft):
+    """Google's contractions guidance flags compound/triple contractions as
+    ungainly even where ordinary contractions are fine ('wouldn't've' vs
+    'wouldn't have'). Closed list, all terms end alphabetic -- safe for the
+    shared _count_terms helper. Normalises curly apostrophes first, matching
+    contraction_types' existing precedent."""
+    normalised = draft.replace("’", "'")
+    found = _count_terms(normalised.lower(), GOOGLE_THREE_WORD_CONTRACTIONS)
+    total = sum(found.values())
+    return {
+        "count": total,
+        "pass": total == 0,
+        "found": dict(found),
+        "details": f"{total} triple contraction(s): {dict(found)}"
+        if found
+        else "clean",
+    }
+
+
+def google_and_or_count(draft):
+    """Google discourages 'and/or' as ambiguous; spell out the relationship
+    ('a or b, or both')."""
+    n = len(AND_OR_RE.findall(draft))
+    return {
+        "count": n,
+        "pass": n == 0,
+        "details": f"{n} 'and/or' occurrence(s)" if n else "clean",
+    }
+
+
+def google_heading_title_case(draft):
+    """Advisory: Google wants sentence-case headings, not Title Case. See
+    GOOGLE_HEADING_RE/TITLE_CASE_TELLTALE_WORDS for why this is scoped to a
+    closed set of function words rather than a general title-case detector."""
+    hits = []
+    for m in GOOGLE_HEADING_RE.finditer(draft):
+        text = m.group(2).strip("*_ ")
+        words = text.split()
+        if len(words) < 3:
+            continue
+        flagged_words = []
+        for w in words[1:]:
+            core = w.strip("\"'(),.:;")
+            if not core or core.isupper():
+                continue
+            if core.lower() in TITLE_CASE_TELLTALE_WORDS and core[0].isupper():
+                flagged_words.append(core)
+        if flagged_words:
+            hits.append((text, flagged_words))
+    return {
+        "count": len(hits),
+        "advisory": True,
+        "pass": len(hits) == 0,
+        "examples": hits[:5],
+        "details": f"{len(hits)} heading(s) read as Title Case: {hits[:3]}"
+        if hits
+        else "headings read as sentence case",
     }
 
 
@@ -1327,6 +1696,7 @@ def voiceprint_features(text):
     the baseline. Scalars only, so a draft scores against a baseline by per-feature
     z-score (see voiceprint_distance)."""
     clean = strip_sweep_ignore(text)
+    clean = _strip_code_spans(clean)
     lengths = [len(s.split()) for s in _sentences(clean)]
     n = len(lengths)
     mean = sum(lengths) / n if n else 0.0
@@ -1389,7 +1759,14 @@ def voiceprint_distance(draft, baseline, min_samples=3, flag_at=2.0):
     }
 
 
-def all_checks(draft, audience_tag="aus", medium="plain", formal=False, baseline=None):
+def all_checks(
+    draft,
+    audience_tag="aus",
+    medium="plain",
+    formal=False,
+    baseline=None,
+    style_guide=None,
+):
     """Run every check. Returns a dict of results.
 
     medium: 'plain' (Slack/email/markdown) or 'docx' (word-processed deliverable).
@@ -1398,13 +1775,21 @@ def all_checks(draft, audience_tag="aus", medium="plain", formal=False, baseline
     baseline: an optional voiceprint baseline ({"samples", "features"}). When given,
     an advisory `voiceprint_distance` block is added; omitted by default so existing
     callers and the example evals are unaffected.
+    style_guide: None (default) or "google". Gates the Google Developer
+    Documentation Style Guide overlay (see the constants/functions above
+    CONTRACTION_RES). Omitted by default so every existing caller and eval
+    resolves identically; see references/google-style-guide.md and
+    skill/references/technical-writing.md for when to pass "google".
     """
     draft = strip_sweep_ignore(draft)
+    draft = _strip_code_spans(draft)
     # Scan the five binary-contrast regexes once and share with both views.
     contrast_hits = _binary_contrast_hits(draft)
     results = {
-        "em_dash": em_dash_count(draft),
-        "en_dash_non_range": en_dash_count(draft, allow_in_ranges=True),
+        "em_dash": em_dash_count(draft, style_guide=style_guide),
+        "en_dash_non_range": en_dash_count(
+            draft, allow_in_ranges=(style_guide != "google")
+        ),
         "spaced_hyphen_dash": spaced_hyphen_dash(draft),
         "curly_quotes": curly_quote_count(draft, medium=medium),
         "severity_1_slop": severity_1_slop_count(draft),
@@ -1433,6 +1818,32 @@ def all_checks(draft, audience_tag="aus", medium="plain", formal=False, baseline
         "paragraph_shape": paragraph_shape(draft),
         "numbers": number_count(draft),
     }
+
+    # Inclusive-language baseline: always present, advisory by default,
+    # promoted to a hard gate under style_guide="google". See
+    # inclusive_language_count for why this is not engine-wide-hard.
+    results["inclusive_language"] = inclusive_language_count(
+        draft, hard=(style_guide == "google")
+    )
+
+    # Google Developer Documentation Style Guide overlay. Every key below is
+    # gated behind style_guide=="google" and must never be added otherwise, so
+    # every existing caller/eval resolves identically when the parameter is
+    # omitted -- see evals/self-harness-loop.md's tier-2 gate.
+    if style_guide == "google":
+        results["google_eg_ie_etc"] = google_eg_ie_etc_count(draft)
+        results["google_timeless_words"] = google_timeless_words(draft)
+        results["google_please"] = google_please_count(draft)
+        results["google_click_on"] = google_click_on_count(draft)
+        results["google_exclamation"] = google_exclamation_count(draft)
+        results["google_optional_plural_parens"] = google_optional_plural_parens_count(draft)
+        results["google_ampersand"] = google_ampersand_count(draft)
+        results["google_ellipsis"] = google_ellipsis_count(draft)
+        results["google_three_word_contraction"] = google_three_word_contraction_count(draft)
+        results["google_and_or"] = google_and_or_count(draft)
+        results["google_heading_title_case"] = google_heading_title_case(draft)
+        results["google_em_dash_density"] = google_em_dash_density(draft)
+
     # Tag-specific spelling gate. US-tagged content is checked for AusE leakage;
     # everything else (AusE, UK, internal, investor-mixed, public, or any unknown
     # tag) defaults to the AusE cleanliness check, matching cultural-calibration's
@@ -1487,13 +1898,20 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 2:
         print(
-            "Usage: python writing_checks.py <draft_file> [audience_tag] [medium] [formal]"
+            "Usage: python writing_checks.py <draft_file> [audience_tag] [medium] [formal] [style]"
         )
         sys.exit(1)
     with open(sys.argv[1], "r") as f:
         draft = f.read()
     tag = sys.argv[2] if len(sys.argv) > 2 else "aus"
     medium = sys.argv[3] if len(sys.argv) > 3 else "plain"
-    formal = len(sys.argv) > 4 and sys.argv[4].lower() in ("formal", "true", "1")
-    results = all_checks(draft, tag, medium=medium, formal=formal)
+    formal_arg = sys.argv[4] if len(sys.argv) > 4 else ""
+    style = sys.argv[5] if len(sys.argv) > 5 else ""
+    if not style and formal_arg.lower() == "google":
+        # A 4-arg invocation with "google" in the formal slot ("... plain
+        # google") is almost certainly meant as the style argument, not a
+        # formal-channel flag; "google" is never a valid formal value.
+        style, formal_arg = "google", ""
+    formal = formal_arg.lower() in ("formal", "true", "1")
+    results = all_checks(draft, tag, medium=medium, formal=formal, style_guide=style or None)
     print(json_lib.dumps(results, indent=2, default=str))

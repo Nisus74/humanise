@@ -175,6 +175,54 @@
         { "name": "structural_tells_bounded", "check": "structural_tell_count <= 3" },
         { "name": "word_count_in_range", "check": "1400 <= word_count <= 2200" }
       ]
+    },
+    {
+      "id": 13,
+      "channel": "documentation",
+      "workflow": "generate",
+      "audience_tag": "aus-eng",
+      "style_guide": "google",
+      "prompt": "Write the 'Getting started' section of a README (200-350 words) for a small CLI tool. Follow the Google Developer Documentation Style Guide: sentence-case headings, numbered setup steps, second person, no e.g./i.e./etc., no filler ('please', 'simply').",
+      "assertions": [
+        { "name": "no_spaced_em_dashes", "check": "em_dash_spaced_count == 0" },
+        { "name": "no_latin_abbrev", "check": "google_eg_ie_etc_count == 0" },
+        { "name": "no_please", "check": "google_please_count == 0" },
+        { "name": "no_click_on", "check": "google_click_on_count == 0" },
+        { "name": "no_and_or", "check": "google_and_or_count == 0" },
+        { "name": "no_exclamations", "check": "google_exclamation_count == 0" },
+        { "name": "word_count_in_range", "check": "200 <= word_count <= 400" }
+      ]
+    },
+    {
+      "id": 14,
+      "channel": "runbook",
+      "workflow": "generate",
+      "audience_tag": "aus-eng",
+      "formal_channel": true,
+      "style_guide": "google",
+      "prompt": "Write a runbook (250-400 words) for restarting a stuck ingestion worker: numbered steps, expected output after each step, and an escalation path. Follow the Google Developer Documentation Style Guide.",
+      "assertions": [
+        { "name": "no_optional_plural_parens", "check": "google_optional_plural_parens_count == 0" },
+        { "name": "no_three_word_contractions", "check": "google_three_word_contraction_count == 0" },
+        { "name": "no_ellipsis_glyph", "check": "google_ellipsis_count == 0" },
+        { "name": "no_exclamations", "check": "google_exclamation_count == 0" },
+        { "name": "inclusive_language_clean", "check": "inclusive_language_count == 0" },
+        { "name": "word_count_in_range", "check": "250 <= word_count <= 450" }
+      ]
+    },
+    {
+      "id": 15,
+      "channel": "api-reference",
+      "workflow": "generate",
+      "audience_tag": "aus-eng",
+      "style_guide": "google",
+      "prompt": "Write a short API reference entry (150-250 words) for a single REST endpoint: one sentence-case heading, a description, parameters as a list, and one example request. Follow the Google Developer Documentation Style Guide.",
+      "assertions": [
+        { "name": "sentence_case_headings", "check": "google_heading_title_case_count == 0", "advisory": true },
+        { "name": "no_latin_abbrev", "check": "google_eg_ie_etc_count == 0" },
+        { "name": "no_spaced_ampersand", "check": "google_ampersand_count == 0", "advisory": true },
+        { "name": "word_count_in_range", "check": "150 <= word_count <= 280" }
+      ]
     }
   ]
 }
