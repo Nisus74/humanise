@@ -2,6 +2,41 @@
 
 Auditable lineage of engine changes, per `evals/self-harness-loop.md`. Each entry names the target, surface, evidence, and eval result. Newest first.
 
+## 2026-12-13: audience and channel guidance, engine de-personalised
+
+**Target:** the channel, tone and audience references still carried the original author's soul (a
+surname in an example, a private skill name, one company's market, industry and colleagues, and "the
+user does X" traits stated as if every user shared them), against the body/soul rule. They also had
+no guidance on the audience and channel evidence the refresh sources added. **Surface:** reference
+text only; no detector, threshold or fixture changed. `channel-playbooks.md`: a "Rules for every
+channel" section (a table of what each medium renders, greetings and sign-offs as human, thread
+replies lead with the answer, light edits to the user's informal text); LinkedIn reader-suspicion
+evidence and no dashes or emoji there or in sales copy; AI mail summaries as a reason to front-load
+the ask; three new playbooks (meeting notes or recap, code review comment or issue reply, neutral
+reference writing); new mapping rows; all examples moved to neutral domains. `tone-register.md`:
+"write for one reader" as a top rule, "Register is not a tell", "Informal text: edit lightly",
+"Sincerity in personal messages", humour as a profile trait, and reader states for receiving a no,
+receiving criticism, and grief. `cultural-calibration.md`: defaults follow `config.yml` dialect, an
+"International readers" section, neutral examples. `SKILL.md` (reader model and reference pointers)
+and `mechanical-sweep.md` (Markdown in the wrong medium, pointer to light edits) got one or two
+lines each. `technical-writing.md`, `positive-patterns.md` ("Voice moves specific to the user"
+removed) and `worked-examples.md`: lab, sensor and compliance examples replaced with neutral ones.
+**Evidence:** the user asked for audience and channel coverage and chose to de-personalise; sources:
+Wikipedia:Signs of AI writing (markdown in the wrong medium, clerk-register comments, letter-like
+writing, formal and mixed registers as ineffective indicators), blader/humanizer v4.1.0 (write for
+one reader, informal-text restraint, sign-offs not tells, thread replies), Cardon and Coman 2025
+(sincerity of AI-assisted manager messages), Originality.ai, Pangram and Bloomberg on LinkedIn AI
+saturation, Adobe Express 2025 (commercial survey) on AI marketing email, and UK GDS, Home Office and
+_Nature Index_ guidance for international readers. Removed author-specific traits not already in the
+author's private fingerprint were moved there first, so their drafts don't change. **Result:** `npm
+test` green; checker runs on the changed references show no new hard failures and no added
+structural tells against the previous commit (new advisory hits are the tells the text quotes).
+Gate: the example swaps and new mapping rows are row 1 of the tiered gates (held-in green, met).
+The new drafting rules (light edits to informal text, the new reader states, no dashes on LinkedIn,
+the new playbooks) sit closer to row 2. Their held-out evidence is incomplete: `holdout-evals.json`
+reads checker counts, which this change doesn't touch, but the pairwise voice test was not run. Git
+history still holds the removed personal text.
+
 ## 2026-12-13: engine refresh against late-2026 AI-writing evidence
 
 **Target:** the engine was tuned to 2024 to mid-2025 model output. It hard-failed any em dash, spaced

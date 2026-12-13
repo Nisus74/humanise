@@ -87,8 +87,8 @@ Use verification references only when needed:
 - `references/mechanical-sweep.md` for the final sweep.
 - `references/structural-tells.md` when structure feels templated.
 - `references/ai-slop-dictionary.md` when vocabulary is generic or corporate.
-- `references/tone-register.md` when the reader's state or formality is uncertain.
-- `references/cultural-calibration.md` for a non-default audience or dialect.
+- `references/tone-register.md` when the reader's state or formality is uncertain, the message is personal, or the user wants their own informal text checked.
+- `references/cultural-calibration.md` for a non-default audience or dialect, or readers working in English as a second language.
 - `references/technical-writing.md` for technical prose.
 - `references/worked-examples.md` when a rewrite keeps the source's AI-shaped structure.
 
@@ -133,7 +133,9 @@ Identify the channel, but do not stop there. Infer:
 - the action the reader should take.
 
 Let this model decide warmth, bluntness, context and formality. A regulator and a trusted investor
-may both receive an email, but they should not receive the same email voice.
+may both receive an email, but they should not receive the same email voice. Write for that one
+reader, not the widest audience: cut what they already know. The more personal the message, the
+more it needs a detail only the writer knows.
 
 ### 4. Assess voice evidence
 

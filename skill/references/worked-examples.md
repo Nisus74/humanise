@@ -152,7 +152,7 @@ Why it still fails: still three parallel items in the same rhythm. Swapping noun
 
 Why it still fails: every slop word got a plainer synonym, but it's still an empty copula-marketing sentence with zero specifics. It would describe any product. The vocabulary was never the real problem.
 
-**Fixed:** "The platform flags ISO 15189 breaches in the sensor stream within about 90 seconds, which is the part labs actually pay for." A real claim, a number, a named standard, a reason it matters.
+**Fixed:** "The platform flags PCI DSS violations in the payment logs within about 90 seconds, which is the part auditors actually pay for." A real claim, a number, a named standard, a reason it matters.
 
 ### How to catch yourself
 

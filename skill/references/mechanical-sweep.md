@@ -4,6 +4,8 @@
 
 Read order: run the script first, read the `structural_density` block in its `_summary`, then open the items it flagged here.
 
+Checking the user's own informal text (a chat message, a comment)? Edit lightly: see "Informal text" in `tone-register.md`.
+
 ---
 
 ## Pass one (character and vocabulary level)
@@ -16,7 +18,7 @@ The script covers items 1-5 and 8-11, plus slop openers. Item 6 still needs a ma
 4. **Copula avoidance.** "serves as", "stands as", "functions as", "boasts", "features" (when "is"/"has" would work). Use "is" or "has".
 5. **Severity 2-3 slop clustering.** leverage, utilise, facilitate, robust, seamless, foster, transformative, comprehensive, holistic, and the rest. One or two in a long piece is fine; three in a paragraph is a rewrite.
 6. **-ing phrase chains** (manual). Sentences ending in participles added for fake depth: "...highlighting X", "...showcasing Y", "...contributing to Z". Delete the tail or fold it into a new sentence.
-7. **Formatting tells** (partly scripted). Excessive boldface, inline-header lists ("**Header:** content"), emoji or arrows leading headings and list items (`emoji_markers`), Title Case Headings (`heading_title_case`), decorative dividers, over-bulleting. If it would read naturally as prose, write it as prose.
+7. **Formatting tells** (partly scripted). Excessive boldface, inline-header lists ("**Header:** content"), emoji or arrows leading headings and list items (`emoji_markers`), Title Case Headings (`heading_title_case`), decorative dividers, over-bulleting. If it would read naturally as prose, write it as prose. Markdown the medium won't render (asterisks, `#` headings and `---` in an email, a LinkedIn post or an SMS) is a fix wherever it appears; the medium table is in `channel-playbooks.md`.
 8. **Dialect consistency.** Use the configured spelling when a variant naturally appears. Never swap in a near-synonym merely to display the dialect. Full variant rules live in `cultural-calibration.md`.
 9. **Contractions.** Check whether their presence or absence matches the user's evidence, channel and register. Zero contractions may signal an unintended formal drift; it is not a failure by itself.
 10. **Leftovers.** Unfilled placeholders ("[Your Name]", "Dear [Name]", "2026-XX-XX"), leaked citation markup (`oaicite`, `utm_source=chatgpt.com`), "As an AI language model, I..." and knowledge-cutoff lines are hard failures (`ai_artefacts`); always fix them unless the user asked for a template. Conversational offers and sign-offs ("I hope this helps", "Would you like me to...") and references to "the provided sources" are advisory (`chatbot_residue`): remove them from a deliverable unless the user writes that way.
