@@ -101,7 +101,7 @@ If no tag is present, ask before drafting. Assuming wrong wastes a revision cycl
 
 - Double quotes for direct speech: "like this"
 - Punctuation inside quotes: "the proposal," not "the proposal",
-- Em dash with no spaces (US convention); however, the skill bans em dashes for all audiences, so this is moot
+- Em dash with no spaces (US convention). Follow the user's profile: if its absolute rules ban dashes, use none
 - Oxford comma used by default in US prose; include it
 
 **Register:**

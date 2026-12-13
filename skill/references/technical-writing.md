@@ -207,7 +207,7 @@ When drafting or reviewing this kind of deliverable, run the checker's Step 6 ve
 python3 evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] google
 ```
 
-That turns on a curated set of Google-specific hard and advisory checks (e.g./i.e./etc., "please", "click on", exclamation marks, and more; see the mapping table at the end of `google-style-guide.md`) and relaxes the em-dash rule to Google's own convention: unspaced em dashes for a genuine break in the sentence are allowed, spaced ones still fail.
+That turns on a curated set of Google-specific hard and advisory checks (e.g./i.e./etc., "please", "click on", exclamation marks, and more; see the mapping table at the end of `google-style-guide.md`) and applies Google's own em-dash convention as a hard check: unspaced em dashes for a genuine break in the sentence are allowed, spaced ones fail. `--dashes=ban` still fails any dash.
 
 ## General principle
 

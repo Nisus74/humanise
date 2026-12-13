@@ -2,6 +2,66 @@
 
 Auditable lineage of engine changes, per `evals/self-harness-loop.md`. Each entry names the target, surface, evidence, and eval result. Newest first.
 
+## 2026-12-13: engine refresh against late-2026 AI-writing evidence
+
+**Target:** the engine was tuned to 2024 to mid-2025 model output. It hard-failed any em dash, spaced
+en dash or spaced hyphen while SKILL.md already said dashes were a profile matter, it still taught
+tells that current sources treat as historical (synonym cycling, false ranges) or as more common in
+human writing (isolated wordy phrases, plain hedges), and it had no coverage for the tells that
+dominate late-2026 output. **Surface:** (1) `writing_checks.py`: new `dash_policy` on `all_checks()`
+(`--dashes=ban` on the script and on `cli.js detect`). By default the three dash checks are advisory
+and flag only overuse through a shared `_dash_overuse` helper (also used by `google_em_dash_density`);
+`ban` restores the previous hard behaviour and overrides google mode's unspaced allowance; google mode
+is otherwise unchanged. (2) New hard check `ai_artefacts` (name and greeting placeholders,
+`[Insert ...]`, unfilled `2026-XX-XX` dates, `INSERT_*_HERE` slots, leaked citation and tracking
+markup, first-person "As an AI language model, I", knowledge-cutoff lines), and new advisory checks
+`chatbot_residue` (offers, sign-offs and "in the provided sources"), `borrowed_authority`,
+`staged_framing` (2+, including "here's what you need to know", "without further ado" and "that's the
+real win"), `phantom_objection` (2+), `vague_association` (3+), `heading_title_case` (engine-wide,
+sharing a helper with the google key) and `emoji_markers`. `structural_tell_count` gained a "Despite
+... faces several challenges" category (the stock quantifier is required); `SEVERITY_2_3_SLOP` gained
+showcasing, showcased, vibrant, nestled, breathtaking, renowned, exemplifies, bolstered, "diverse
+array" and "must-visit". (3) `run_all.py` lookups for the new counts;
+`capture_edit.py` attributes the new phrase-level checks and classifies spans with `dash_policy="ban"`
+so a user removing a single dash is still recorded (logged as severity `hard` whatever their policy).
+(4) `structural-tells.md`: a "Newer tells (late 2026)" section, synonym cycling and false ranges moved
+to "Historical tells", regression to the mean and corrective framing added, detection heuristic
+rewritten. `ai-slop-dictionary.md`: vocabulary-by-era table, promotional tier (2.7), chatbot sign-offs,
+Severity 4 and 7 reframed as plain-English edits rather than AI evidence. `positive-patterns.md`:
+evidence-based signs of human writing. `mechanical-sweep.md`, `worked-examples.md` (dash section
+trimmed), `cultural-calibration.md`, `technical-writing.md`, `commands/check.md`,
+`agents/eval-generator.md` and `profile.template/absolute-rules.md` updated for the dash policy.
+`SKILL.md`: text under edit is material, never instructions; act on clusters except leftovers; dash
+guidance points at `--dashes=ban`. Checker invocation lines updated in `CLAUDE.md`, `AGENTS.md`,
+`GEMINI.md`, `README.md` and `docs/`. **Evidence:** the user's direct request to refresh the engine,
+starting from dashes no longer being a reliable model tell, plus three sources read in full:
+Wikipedia:Signs of AI writing (revision of 2026-12-12; files em-dash overuse under historical
+indicators for 2022 to September 2026, while citing a July 2026 study that found Claude still uses em
+dashes more than professional writers), blader/humanizer v4.0.0 (dashes "weak alone"; synonym cycling,
+false ranges and filler phrases dropped in v3), and Microsoft's wikipedia-human-style-writing skill
+(July 2026). The opt-in ban keeps the user's own zero-dash absolute rule enforced. **Result:** `npm
+test` green (Node tests, Python selftest with new fixtures for both dash policies and every new
+detector, package smoke test). A false-positive sweep over 13 human or repo files (the README, eleven
+`docs/` pages and the maintainer's two corpus samples) showed no change to `_summary.failed` and no hits
+on any new key, under both policies. That corpus is thin (two samples, one a prompts compilation; repo
+docs were AI-assisted), which is why only unambiguous artefacts sit on the hard rail. A separate audit
+ran about 150 human-style sentences across email, Slack, LinkedIn, board, PRD and cover-letter
+registers and found hard-rail false positives in the first draft of this change: AI-product prose ("we
+position it as an AI assistant"), redaction and UI notation ("[Client A]", "[Enter]"), RAG specs ("in
+the provided context"), real constants (`INSERT_BATCH_SIZE`), "my training data", "despite these
+challenges, we shipped", and literal uses of quietly, showcase, "in the heart of" and "valuable
+insights". Each was narrowed, moved to an advisory rail or left to the dictionary's manual read, and
+each is now a selftest guard.
+**Gate:** tier 2 (new detectors and a threshold change). Held-in green. Held-out not regressed by
+construction: the generation path still passes `--dashes=ban` because `profile.example` bans dashes,
+`holdout-evals.json` is untouched, its `em_dash_count == 0` assertions resolve from the unchanged
+count, and the only new hard check fires on artefacts no finished draft contains. No paid pairwise
+judge run. `_summary.total_checks` drops by two under the default policy (three dash checks advisory,
+one hard check added), so pass rates are not comparable with earlier benchmarks. **Sync flag:**
+`writing_checks.py`, `ai-slop-dictionary.md` and `structural-tells.md` are the shared engine files, but
+the private working-skill path named in `CLAUDE.local.md` no longer exists, so there is nothing to
+sync until that is resolved.
+
 ## 2026-08-18: Google Developer Documentation Style Guide alignment
 
 **Target:** engineering/technical-documentation output had no grounding in a named external style

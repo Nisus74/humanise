@@ -6,7 +6,7 @@ How to use it:
 
 1. Read `skill/SKILL.md` for the workflow.
 2. Read the user's `skill/profile/` (their `soul.md`, `voice-fingerprint.md`, `absolute-rules.md`) if present. If there's no `profile/`, tell the user to follow `docs/getting-started.md` and fall back to the engine defaults.
-3. Run the checker on anything substantial: `python3 skill/evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style]`. `style` is `google` for READMEs, API/reference docs and other documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise.
+3. Run the checker on anything substantial: `python3 skill/evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style] [--dashes=ban]`. `style` is `google` for READMEs, API/reference docs and other documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise. Add `--dashes=ban` when the profile's absolute rules ban dashes; without it, dash counts are advisory.
 
 The rules in `skill/references/` are the shared engine; the voice in `skill/profile/` is the user's. Don't apply the prose sweep to code, config, or quoted material (see the "Boundaries" section in `skill/SKILL.md`).
 

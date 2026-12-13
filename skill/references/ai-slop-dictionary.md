@@ -17,6 +17,12 @@ The fix is almost always the same: say what you actually mean, in plainer langua
 5. [Severity 5: Filler openers](#severity-5-filler-openers)
 6. [Severity 6: Hidden verbs (nominalisation)](#severity-6-hidden-verbs)
 7. [Severity 7: Hedging and padding](#severity-7-hedging-and-padding)
+8. [Severity 2.5: Newer 2026 vocabulary](#severity-25-newer-2026-vocabulary)
+9. [Severity 2.5b: Academic-register verbs](#severity-25b-academic-register-verbs)
+10. [Severity 2: Self-narrated honesty](#severity-2-self-narrated-honesty)
+11. [Severity 2.6: Stolen-engineer and marketing diction (2025)](#severity-26-stolen-engineer-and-marketing-diction-2025)
+12. [Severity 2.7: Promotional and brochure language](#severity-27-promotional-and-brochure-language)
+13. [Vocabulary by model era](#vocabulary-by-model-era)
 
 ---
 
@@ -42,6 +48,8 @@ The multipliers below are directional, not precise constants. They're drawn from
 | testament                 | 10x                                      | proof, evidence, sign                           |
 | interplay                 | 10x                                      | relationship, interaction, connection           |
 
+Era note: most of this table peaked in GPT-4-era output (2023 to mid-2024), and Wikipedia reports that "delve" dropped off sharply in 2025. Keep flagging them anyway: they still turn up, and one in a short piece still reads as AI to anyone who knows the list. See [Vocabulary by model era](#vocabulary-by-model-era) for what replaced them.
+
 Note on "endeavour": it's flagged in its "effort/attempt" sense, and it's also the AusE spelling of the same word. Being Australian doesn't rescue it; replace with "effort" or "attempt", and never count "endeavour" toward AusE visibility.
 
 ---
@@ -60,7 +68,7 @@ If three or more of these appear in a paragraph, it reads as AI-generated.
 | incredibly    | very, extremely (or quantify)                    |
 | fundamentally | (delete, or say what's fundamental about it)     |
 | genuinely     | (delete, or explain why it's genuine)            |
-| essentially   | (delete — it rarely adds meaning)                |
+| essentially   | (delete; it rarely adds meaning)                 |
 | significantly | (quantify the significance)                      |
 | arguably      | (state the argument instead)                     |
 | undeniably    | (state the evidence instead)                     |
@@ -114,6 +122,9 @@ Vague intensifiers that could describe anything. They add word count without add
 | streamline                 | simplify (or describe the change) |
 | empower                    | allow, enable                     |
 | enhance                    | improve (with specifics)          |
+| showcase                   | show                              |
+| highlight (verb)           | show, point out                   |
+| align with                 | fit, match, agree with            |
 
 ### Copula avoidance verbs
 
@@ -170,6 +181,8 @@ These aren't exclusively AI tells but they make writing sound corporate and gene
 
 Phrases that use more words than needed. The fix is almost always shorter.
 
+These are plain-English edits, not evidence that a model wrote the draft. Wikipedia lists isolated wordy phrases ("in order to", "the fact that", "as a result of") as more common in human writing than in AI writing, and humanizer v3 dropped its filler-phrase pattern for the same reason. Tighten them for the reader. The entries that do point at a model are the stalling ones ("It's important to note that", "It's worth noting that"), which peaked in 2023 to 2024 output.
+
 | Verbose                                           | Fix                                  |
 | ------------------------------------------------- | ------------------------------------ |
 | "In order to..."                                  | "To..."                              |
@@ -192,13 +205,13 @@ Phrases that use more words than needed. The fix is almost always shorter.
 | "given that"                                      | "because"                            |
 | "as a result of"                                  | "because of"                         |
 | "This function is responsible for..."             | (describe what it does)              |
-| "in today's [adjective] [noun]..."                | (delete — say what you mean)         |
+| "in today's [adjective] [noun]..."                | (delete; say what you mean)          |
 | "a wide range of"                                 | many, various                        |
 | "in a timely manner"                              | quickly, on time                     |
 | "at this point in time"                           | now                                  |
 | "due to the fact that"                            | because                              |
 | "for the purpose of"                              | to, for                              |
-| "in the process of"                               | (delete — use the verb)              |
+| "in the process of"                               | (delete; use the verb)               |
 
 ---
 
@@ -209,6 +222,10 @@ Never start a response or paragraph with these. They delay the actual point.
 ### Chatbot openers (never use)
 
 "Certainly!", "Great question!", "Of course!", "Absolutely!", "Sure!", "Happy to help!", "I'd be happy to...", "Definitely!", "Of course I can...", "That's a great point!"
+
+### Chatbot sign-offs and offers (never use in a deliverable)
+
+"I hope this helps", "Would you like me to...", "Is there anything else...", "Let me know if you'd like me to...", "You're absolutely right". The model's half of a conversation, leaked into text the user will send as their own. `writing_checks.py` flags these as advisory `chatbot_residue`, because people write some of them too; a plain "let me know" in an email is fine. Unfilled placeholders ("[Your Name]", "2026-XX-XX"), leaked citation markup and "as an AI language model" are hard failures under `ai_artefacts`. See `structural-tells.md`, "Chatbot residue and placeholders".
 
 ### Throat-clearers (never use)
 
@@ -264,11 +281,11 @@ Cut entirely. State things as facts or qualify with specifics.
 
 "This might potentially...", "It could arguably be said that...", "One might suggest that...", "It is perhaps worth considering...", "There is reason to believe that..."
 
-If something is uncertain, say why it's uncertain. Don't hedge the hedge.
+If something is uncertain, say why it's uncertain. Don't hedge the hedge. The tell is the stack ("could potentially", "might arguably"); a single "perhaps" or "tends to" is ordinary human hedging, and Wikipedia lists it as more common in human writing than in AI writing.
 
 ### Padding words
 
-Words that add syllables but not meaning. Delete on sight unless they're genuinely needed for clarity.
+Words that add syllables but not meaning. Trim them when they add nothing, but don't read them as AI evidence: Wikipedia lists plain qualifiers and intensifiers ("very", "perhaps", "tends to") among the signs of human writing. A draft scrubbed of every one reads flatter, not more human.
 
 "very", "really" (as intensifiers), "quite", "rather", "somewhat", "fairly", "actually" (when not contrasting), "basically", "just" (as filler), "simply" (as filler)
 
@@ -296,6 +313,8 @@ As the classic red-flag words became widely flagged, model output shifted toward
 | double-edged sword                          | tired metaphor for a tradeoff                | (name both sides specifically)                |
 | testament to (resurfacing)                  | see Severity 1; still appears                | proof, evidence, sign                         |
 | increasingly (as scene-setter)              | fake trend signal                            | (cite the change, or cut)                     |
+| quietly (quietly reshaping, quietly confident) | understatement used as an intensifier     | (delete, or say what changed)                 |
+| valuable insights                           | praise with no content                       | (state the insight)                           |
 
 These pair with the structural patterns in `structural-tells.md`, especially "hedged confidence" and the "concessive pivot". Vocabulary and structure reinforce each other; a piece heavy in this register usually has the structural tells too.
 
@@ -355,6 +374,41 @@ Engineering and product words that turned into AI flavour once they leaked into 
 | underscore / underscores | Connective AI tell | "Show", "make clear" |
 
 Two openers from the same source sit with the filler openers (Severity 5): "gone are the days" and "whether you're X or Y" (audience-pander). One structural move, the negation pivot "less about X, more about Y", is a binary-contrast variant the script flags as `negation_pivot`; see `structural-tells.md`.
+
+## Severity 2.7: Promotional and brochure language
+
+Travel-guide and press-release vocabulary. Wikipedia files it under historical indicators (peak 2023 to 2025, fading from about 2024 unless asked for); humanizer v4 still lists it. It comes straight back whenever a model is asked for marketing copy, an About page or a LinkedIn post, so it matters for this skill. `writing_checks.py` counts the starred entries with the severity 2-3 slop; pass is two or fewer.
+
+| Word/phrase | Instead |
+| --- | --- |
+| boasts a | has |
+| vibrant* | (describe what makes it lively, or cut) |
+| rich, profound (figurative) | (name the detail) |
+| nestled* / in the heart of | in, near (or give the location) |
+| breathtaking*, stunning, must-visit* | (describe the view, or cut) |
+| renowned* | (say who knows it and for what) |
+| groundbreaking (figurative) | (say what was new) |
+| exemplifies* | shows, is an example of |
+| commitment to | (say what they do) |
+| diverse array* | range (or list them) |
+| showcasing* / featuring | showing, with |
+
+Wikipedia also notes that AI promotional text tends to avoid blunt superlatives ("the best", "the only"), which people write freely. A definitive claim you can back is more human than a cloud of praise adjectives.
+
+## Vocabulary by model era
+
+Wikipedia keeps era-tagged word lists. They are approximate ("not hard cutoffs"), and a word being over-used doesn't implicate its synonyms. Take each word literally: "underscore" as a character and "quietly" in fiction are fine.
+
+| Era | Over-used words |
+| --- | --- |
+| 2023 to mid-2024 (GPT-4) | additionally, boasts, bolstered, crucial, delve, emphasizing, enduring, garner, intricate, interplay, key, landscape, meticulously, pivotal, underscore, tapestry, testament, valuable, vibrant |
+| Mid-2024 to mid-2025 (GPT-4o) | align with, bolstered, crucial, emphasizing, enhance, enduring, fostering, highlighting, pivotal, showcasing, underscore, vibrant |
+| Mid-2025 to mid-2026 (GPT-5) | emphasizing, enhance, highlighting, showcasing, plus notability and media-coverage phrasing ("independent coverage", "featured in") |
+| Mid-2026 on (unconfirmed) | challenge, clearer, dependable, echoed, foster, leverage, matters, multifaceted, practical, prioritize, quietly, steady, universally |
+
+The last row carries an "unreliable source" tag on Wikipedia, and most of its words are everyday English, so this skill adopts only "quietly" from it (humanizer v4 lists it too), and only for the manual read: it has too many literal uses for the script to count. Grok has its own flavour: causal, empirical, correlate, underscore.
+
+The broader lesson from all three sources: word habits change with every model release, while the structural habits (binary contrast, triples, staged framing, significance inflation) persist. Weight structure over vocabulary when the two disagree.
 
 ## Using this dictionary
 

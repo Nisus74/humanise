@@ -155,6 +155,20 @@ Self-check: does the piece open on an abstract general claim and then reach for 
 
 Self-check: would a plain "is" or "has" carry this sentence? Then use it. Signal: `copula_ratio` (advisory).
 
+### What reads as human, by the evidence
+
+Wikipedia's "Signs of AI writing" (December 2026) lists features that are more common in human prose than in AI prose. They are useful as a check against over-correcting:
+
+- Simple "is" and "has" ("there is a", "it has a").
+- Plain verbs: wrote, moved, used, tried, died, rather than authored, relocated, utilised, attempted, passed away.
+- Definitive claims and superlatives the writer can back: "the only", "the first", "one of the best". AI text tends to avoid them.
+- Ordinary qualifiers and intensifiers: "very", "perhaps", "tends to".
+- The odd wordy phrase: "as a result of", "in order to", "the fact that".
+
+humanizer v4 adds the details a model wouldn't invent: an oddly specific aside, a feeling left unresolved, slang tied to a time and place, a self-correction mid-thought.
+
+Self-check: has the edit stripped out one of these to make the draft "cleaner"? Put it back if the user wrote it.
+
 ---
 
 ## Voice moves specific to the user

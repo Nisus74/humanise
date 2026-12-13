@@ -13,7 +13,7 @@ Run the full humanise generation workflow from `SKILL.md` (the drafting card, th
 
 1. Read `SKILL.md` and assemble the drafting card: the profile's `soul.md` and `absolute-rules.md` if a profile exists, the fingerprint anchors, the 2-3 nearest `profile/sample-*.md` files for the brief's channel, and the channel playbook from `references/channel-playbooks.md`.
 2. Draft to the brief.
-3. Run both sweep passes, including the script: `python3 evals/assertions/writing_checks.py <tempfile> <audience_tag> [medium]`. Fix what fails; re-run until the hard checks are clean.
+3. Run both sweep passes, including the script: `python3 evals/assertions/writing_checks.py <tempfile> <audience_tag> [medium] [--dashes=ban]`. Pass `--dashes=ban` when the profile's absolute rules ban dashes (the example profile does). Fix what fails; re-run until the hard checks are clean.
 4. Write the final text to the output path given in the spawn prompt.
 
 If the spawn prompt includes an allowed-context manifest (the indistinguishability path), read ONLY the files it lists plus the engine files above. Reading anything else voids the trial; say so and stop rather than guess.

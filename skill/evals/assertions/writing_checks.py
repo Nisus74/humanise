@@ -130,6 +130,21 @@ SEVERITY_2_3_SLOP = [
     "elevates",
     "underscore",
     "underscores",
+    # Travel-brochure / profile-puff register. _term_re matches whole words only
+    # and does no stemming, so every inflection is listed on its own. "showcase"
+    # and "showcases" stay out (a sprint showcase, a Showcase tab), as do
+    # "quietly", "in the heart of" and "valuable insights", which have common
+    # literal uses; ai-slop-dictionary.md covers them for the manual read.
+    "showcasing",
+    "showcased",
+    "vibrant",
+    "nestled",
+    "breathtaking",
+    "renowned",
+    "exemplifies",
+    "bolstered",
+    "diverse array",
+    "must-visit",
 ]
 
 # Academic / register-paper verbs. The fancier cousins of copula avoidance
@@ -547,6 +562,182 @@ SENTENCE_REFRAME_RE = re.compile(
     r"\b(?:This|That|It)\s+(?:isn'?t|is not|doesn'?t|does not|won'?t|will not)\b"
     r"[^.?!]{0,60}[.?!]\s+(?:It'?s|That'?s|It is|That is|They'?re)\b"
 )
+# "Despite its X, the Y faces several challenges" template. The stock quantifier
+# is required, so "we faced no real challenges" and a plain "despite these
+# challenges, we shipped" stay quiet. One hit per piece. The gap is bounded and
+# cannot cross a sentence end, so it stays inside one clause.
+DESPITE_CHALLENGES_RE = re.compile(
+    r"\bDespite\s+(?:its|their|his|her|these|this|the|such)\b[^.!?]{0,100}?"
+    r"\b(?:faces?|faced|facing|continues to face)\s+"
+    r"(?:several|numerous|many|significant|ongoing|various|a number of|a range of)"
+    r"\s+challenges\b",
+    re.IGNORECASE,
+)
+
+# ---------------------------------------------------------------------------
+# Residue and sourcing detectors (December 2026 refresh). Phrase-level, so each is
+# cheap and span-attributable. Only ai_artefacts is a hard gate: it lists
+# unambiguous leftovers (unfilled placeholders, leaked citation markup, a model
+# talking about itself) that no finished piece should carry. The rest are
+# advisory by construction: a single hit is often legitimate prose, so they
+# flag density or presence and never count toward pass/fail.
+# ---------------------------------------------------------------------------
+
+# Unambiguous leftovers. Each pattern was narrowed after a false-positive audit:
+# bracketed labels that people use for redaction ("[Client A]"), UI notation
+# ("[Enter]", "[Add to cart]") or minutes ("[Name] to send") stay out, and a
+# placeholder followed by "(", "[" or ":" is a markdown link, not a slot.
+# ai_artefacts also skips any [label] defined as a reference link in the draft.
+AI_ARTEFACT_RES = [
+    # Name slots: [Your name], [Recipient name here], [Company name]
+    re.compile(
+        r"\[(?:your|sender|recipient|first|last|full|company|client|contact)\s+name"
+        r"(?:\s+here)?\](?![(\[:])",
+        re.IGNORECASE,
+    ),
+    # [Insert ...] is template language with no ordinary use in finished prose.
+    re.compile(r"\[insert\b[^\]\n]{1,40}\](?![(\[:])", re.IGNORECASE),
+    # A bracketed slot straight after a greeting: "Dear [Name]," "Hi [First name]"
+    re.compile(r"\b(?:dear|hi|hello|hey)\s+\[[^\]\n]{1,30}\](?![(\[:])", re.IGNORECASE),
+    # Unfilled dates: 2026-XX-XX. The short "2026-XX" form is left alone, since a
+    # plan can say "target 2026-XX (TBC)" on purpose.
+    re.compile(r"\b(?:19|20)\d\d-[xX]{2}-[xX]{2}\b"),
+    # INSERT_SOURCE_URL_HERE, PASTE_LINK. A placeholder suffix is required so a
+    # real constant (INSERT_BATCH_SIZE) never matches.
+    re.compile(r"\b(?:INSERT|PASTE)_[A-Z0-9_]*(?:HERE|NAME|URL|LINK|TEXT|DATE|TITLE)\b"),
+    # Leaked citation and tracking markup
+    re.compile(r"contentReference\[oaicite", re.IGNORECASE),
+    re.compile(r"\boai_citation", re.IGNORECASE),
+    re.compile(r"utm_source=(?:chatgpt\.com|openai|copilot\.com)(?![\w-])", re.IGNORECASE),
+    re.compile(r"referrer=grok\.com", re.IGNORECASE),
+    # A model talking about itself in the first person. The trailing "I" is
+    # required, so "we position it as an AI assistant" and "As an AI researcher,
+    # she..." never match.
+    re.compile(
+        r"\bas an AI(?: language model| assistant| model)?,?\s+I\b"
+        r"|\bas a (?:large )?language model,?\s+I\b",
+        re.IGNORECASE,
+    ),
+    # Knowledge-cutoff lines. "as of my" or "knowledge cutoff" is required, so a
+    # coach's "my last training update" and an ML engineer's "my training data"
+    # never match.
+    re.compile(
+        r"\bas of my (?:last|most recent) (?:training|knowledge) "
+        r"(?:update|cutoff|cut-off|data)\b"
+        r"|\bmy knowledge (?:cutoff|cut-off)\b",
+        re.IGNORECASE,
+    ),
+]
+REF_LINK_DEF_RE = re.compile(r"^[ \t]{0,3}\[([^\]\n]+)\]:", re.MULTILINE)
+
+# Chatbot residue: the assistant's sign-off and flattery. Advisory, flagged at 1+.
+# Plain "let me know" is deliberately absent; only the offer-to-do-more forms count.
+CHATBOT_RESIDUE_RES = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\bi hope this helps\b",
+        r"\bwould you like me to\b",
+        r"\bis there anything else (?:i can|you['’]d like|you would like)\b",
+        r"\byou['’]re absolutely right\b",
+        r"\byou are absolutely right\b",
+        r"\blet me know if you['’]d like me to\b",
+        r"\blet me know if you would like me to\b",
+        r"\bwhile specific details are (?:limited|scarce)\b",
+        # Source-bundle references. Advisory, because a RAG spec or a due-diligence
+        # note can say "in the provided documents" on purpose.
+        r"\bin the provided (?:sources|documents|text|context|materials|search results)\b",
+        r"\bin the available search results\b",
+    )
+] + [
+    # Sentence-initial only: the start of a line (past any list or quote marker)
+    # or straight after a full stop, question mark or exclamation mark.
+    re.compile(
+        r"(?:^[ \t>*-]*|(?<=[.!?])\s+)(?:Certainly!|Great question\b|Absolutely!)",
+        re.IGNORECASE | re.MULTILINE,
+    )
+]
+
+# Borrowed authority and identification-by-source: the claim is attributed to
+# nobody in particular, or the source is named instead of the fact.
+BORROWED_AUTHORITY_RES = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\bexperts (?:say|argue|agree|note|believe|suggest)\b",
+        r"\bobservers (?:have )?(?:noted|cited|said)\b",
+        r"\bindustry (?:reports|analysts) (?:suggest|show|indicate)\b",
+        r"\bsome critics (?:argue|say)\b",
+        r"\bstudies (?:show|suggest|have shown)\b",
+        r"\bresearch (?:shows|suggests|has shown)\b",
+        r"\bit is widely (?:regarded|considered|recognised|recognized|believed)\b",
+        r"\b(?:has been|was|were|have been) (?:featured|profiled) in\b",
+        r"\b(?:an )?active (?:social media|online|digital) presence\b",
+        r"\bstrong digital presence\b",
+        r"\bgarnered (?:significant|widespread|considerable) (?:coverage|attention)\b",
+        r"\bindependent coverage\b",
+        r"\btrade publications\b",
+        r"\b(?:website|profile|biography|cv|curriculum vitae|records|listings|"
+        r"filings|databases) (?:identifies|identify|lists|list|records|describes|"
+        r"describe)\b",
+    )
+]
+
+# Staged framing: signposting a point instead of making it. One is a habit of
+# speech; two or more is the pattern. Flagged at 2+.
+STAGED_FRAMING_RES = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\bthe (?:hard|tricky|interesting|important|real|new) part is\b",
+        r"\bthe part that matters\b",
+        r"\bthe real question is\b",
+        r"\bthat distinction matters\b",
+        r"\bthe distinction matters\b",
+        r"\bthis matters because\b",
+        r"\bwhy this matters\b",
+        r"\bshould be (?:treated|read|understood|presented) as\b[^.\n]{1,60}?\brather than\b",
+        r"\bdoes not by itself (?:establish|prove|mean)\b",
+        r"\bshould not be confused with\b",
+        r"\bshould be distinguished from\b",
+        r"\bhere['\u2019]s what you need to know\b",
+        r"\bwithout further ado\b",
+        r"\bthat(?:['\u2019]s| is) the real win\b",
+    )
+]
+
+# Phantom objection: rebutting a position nobody took. Flagged at 2+.
+PHANTOM_OBJECTION_RES = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\bi['’]m not saying\b",
+        r"\bi am not saying\b",
+        r"\bdon['’]t get me wrong\b",
+        r"\bthis is not to say\b",
+        r"\bthis isn['’]t to say\b",
+        r"\bsome might say\b",
+        r"\bsome may argue\b",
+        r"\byou might think\b",
+        r"\bone might be tempted\b",
+        r"\bit would be easy to\b",
+        r"\ba tempting approach would be\b",
+    )
+]
+
+# Vague association: a link asserted without saying what the link is. Flagged at 3+.
+VAGUE_ASSOCIATION_RE = re.compile(
+    r"\bassociated with\b|\bin association with\b|\bin connection with\b"
+    r"|\bconnected (?:to|with)\b",
+    re.IGNORECASE,
+)
+
+# Emoji and arrow markers used as decoration at the head of a heading or list
+# item. Pictographs and emoticons (1F300-1FAFF) plus the common emoji glyphs
+# (tick, cross, star, warning, sparkles) and leading arrows. Plain dingbats used
+# as resume bullets or status marks (check mark, ballot x, heart) stay out.
+_EMOJI_CLASS = "[\U0001F300-\U0001FAFF✅❌⭐⚠✨→➡]"
+EMOJI_HEADING_RE = re.compile(rf"^#{{1,6}}[ \t]+({_EMOJI_CLASS})", re.MULTILINE)
+EMOJI_LIST_RE = re.compile(
+    rf"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+({_EMOJI_CLASS})", re.MULTILINE
+)
+
 # Transition-slop connectors. Module-level so other passes can reuse the list.
 TRANSITION_SLOP = [
     "but here's where",
@@ -727,11 +918,70 @@ def _sentences(draft):
     return tuple(cleaned)
 
 
-def em_dash_count(draft, style_guide=None):
+# Dash policy. Dashes are a style choice, not a universal tell, so by default the
+# three dash checks (em dash, spaced en dash, spaced hyphen) report their counts
+# and flag only overuse, on the advisory rail. A profile that bans dashes runs
+# with dash_policy="ban" (CLI: --dashes=ban) and gets the hard checks back.
+# Google mode keeps its own rules: unspaced em dashes allowed, spaced ones not.
+DASH_POLICIES = (None, "ban")
+
+
+def _dash_overuse(count, words):
+    """True when a dash count reads as a habit: 3 or more in a short piece
+    (under 300 words), otherwise more than 5 per 1000 words."""
+    if words < 300:
+        return count >= 3
+    return round(count / words * 1000, 2) > 5.0
+
+
+def _dash_mode(style_guide, dash_policy):
+    """Resolve which rail the dash checks run on: 'ban', 'google' or 'advisory'.
+    A ban wins over Google's unspaced-em-dash allowance."""
+    if dash_policy not in DASH_POLICIES:
+        raise ValueError(f"unknown dash_policy {dash_policy!r}; use None or 'ban'")
+    if dash_policy == "ban":
+        return "ban"
+    return "google" if style_guide == "google" else "advisory"
+
+
+def _advisory_dash_result(draft, count, mark, fields):
+    """Shared advisory result for the default dash policy. Keeps every field the
+    hard version carries (so eval lookups such as em_dash_count still resolve)
+    and adds the density view."""
+    words = _draft_words(draft)
+    flagged = _dash_overuse(count, words)
+    per_1000 = round(count / words * 1000, 2) if words else 0
+    result = dict(fields)
+    result.update(
+        {
+            "count": count,
+            "per_1000_words": per_1000,
+            "pass": not flagged,
+            "advisory": True,
+            "details": (
+                f"{count} {mark}(s), {per_1000} per 1000 words; advisory only, "
+                f"{'overused' if flagged else 'within the usual range'} "
+                "(flagged at 3+ in a short piece or over 5 per 1000 words). "
+                "A profile which bans dashes should run with --dashes=ban."
+            ),
+        }
+    )
+    return result
+
+
+def em_dash_count(draft, style_guide=None, dash_policy=None):
     count = draft.count("—")  # em dash
     spaced = len(re.findall(r"(?<=\s)—|—(?=\s)", draft))
     unspaced = count - spaced
-    if style_guide == "google":
+    mode = _dash_mode(style_guide, dash_policy)
+    if mode == "advisory":
+        return _advisory_dash_result(
+            draft,
+            count,
+            "em dash",
+            {"spaced_count": spaced, "unspaced_count": unspaced},
+        )
+    if mode == "google":
         # Google endorses unspaced em dashes for a sentence break or
         # interruption ("use an em dash...don't put a space before or after
         # it"), but a spaced em dash is never correct under that rule.
@@ -754,16 +1004,16 @@ def em_dash_count(draft, style_guide=None):
 
 def google_em_dash_density(draft):
     """Advisory density view, mirrors binary_contrast_density's per-1000-word
-    convention. Google mode only: outside google mode em_dash_count hard-fails
-    on any presence, so a density signal there could only ever fire alongside
-    an already-failing hard check -- permanently redundant output. In google
-    mode, presence is fine (see em_dash_count above), so density becomes the
-    only signal that overuse is happening; Google's own examples show sparing
-    use even though the rule doesn't forbid it."""
+    convention. Google mode only: outside google mode the dash checks carry
+    their own overuse rule (see _dash_overuse), so a second density key there
+    would only repeat them. In google mode, presence is fine (see em_dash_count
+    above), so density becomes the only signal that overuse is happening;
+    Google's own examples show sparing use even though the rule doesn't forbid
+    it."""
     count = draft.count("—")
     words = _draft_words(draft)
     per_1000 = round(count / words * 1000, 2) if words else 0
-    flagged = count >= 3 if words < 300 else per_1000 > 5.0
+    flagged = _dash_overuse(count, words)
     return {
         "count": count,
         "per_1000_words": per_1000,
@@ -773,10 +1023,16 @@ def google_em_dash_density(draft):
     }
 
 
-def en_dash_count(draft, allow_in_ranges=True):
-    """Count en dashes. If allow_in_ranges, skip those between digits (2015–18)."""
+def en_dash_count(draft, allow_in_ranges=True, advisory=False):
+    """Count en dashes. If allow_in_ranges, skip those between digits (2015-18).
+    advisory=True is the default dash policy: report the count and flag only
+    overuse of the non-range marks (see _dash_overuse)."""
     all_ens = draft.count("–")
     if not allow_in_ranges:
+        if advisory:
+            return _advisory_dash_result(
+                draft, all_ens, "en dash", {"total": all_ens, "non_range_count": all_ens}
+            )
         return {
             "total": all_ens,
             "non_range_count": all_ens,
@@ -784,9 +1040,13 @@ def en_dash_count(draft, allow_in_ranges=True):
             "pass": all_ens == 0,
             "details": f"{all_ens} en dash(es) (ranges not exempt)",
         }
-    # Non-range use = a spaced en dash doing em-dash/pause work ("result – a fix").
-    # Unspaced en dashes join range endpoints (2015–18, Mon–Fri) and are allowed.
+    # Non-range use = a spaced en dash doing em-dash/pause work ("result - a fix").
+    # Unspaced en dashes join range endpoints (2015-18, Mon-Fri) and are allowed.
     bad = len(re.findall(r"(?<=\s)–|–(?=\s)", draft))
+    if advisory:
+        return _advisory_dash_result(
+            draft, bad, "non-range en dash", {"total": all_ens, "non_range_count": bad}
+        )
     return {
         "total": all_ens,
         "non_range_count": bad,
@@ -796,14 +1056,17 @@ def en_dash_count(draft, allow_in_ranges=True):
     }
 
 
-def spaced_hyphen_dash(draft):
+def spaced_hyphen_dash(draft, advisory=False):
     """The em dash substitute: a spaced hyphen doing dash work mid-sentence.
 
     'the result - a cleaner pipeline - shipped' carries the same theatrical-pause
     rhythm as an em dash and reads as a dodge. List bullets at line start are
-    excluded by the lookbehind.
+    excluded by the lookbehind. advisory=True is the default dash policy: report
+    the count and flag only overuse (see _dash_overuse).
     """
     matches = re.findall(r"(?<=[a-zA-Z,)]) - (?=[a-zA-Z(])", draft)
+    if advisory:
+        return _advisory_dash_result(draft, len(matches), "spaced hyphen", {})
     return {
         "count": len(matches),
         "pass": len(matches) == 0,
@@ -1023,10 +1286,12 @@ def google_and_or_count(draft):
     }
 
 
-def google_heading_title_case(draft):
-    """Advisory: Google wants sentence-case headings, not Title Case. See
-    GOOGLE_HEADING_RE/TITLE_CASE_TELLTALE_WORDS for why this is scoped to a
-    closed set of function words rather than a general title-case detector."""
+def _title_case_headings(draft):
+    """Shared title-case rule: (heading text, [capitalised function words]) for
+    every ATX heading that reads as Title Case. See GOOGLE_HEADING_RE and
+    TITLE_CASE_TELLTALE_WORDS for why this is scoped to a closed set of function
+    words rather than a general title-case detector. One copy, so the engine-wide
+    heading_title_case and the google_heading_title_case key never drift."""
     hits = []
     for m in GOOGLE_HEADING_RE.finditer(draft):
         text = m.group(2).strip("*_ ")
@@ -1042,6 +1307,13 @@ def google_heading_title_case(draft):
                 flagged_words.append(core)
         if flagged_words:
             hits.append((text, flagged_words))
+    return hits
+
+
+def google_heading_title_case(draft):
+    """Advisory: Google wants sentence-case headings, not Title Case. See
+    _title_case_headings for the rule."""
+    hits = _title_case_headings(draft)
     return {
         "count": len(hits),
         "advisory": True,
@@ -1050,6 +1322,141 @@ def google_heading_title_case(draft):
         "details": f"{len(hits)} heading(s) read as Title Case: {hits[:3]}"
         if hits
         else "headings read as sentence case",
+    }
+
+
+def heading_title_case(draft):
+    """Advisory, engine-wide: headings in Title Case rather than sentence case.
+    Same rule as google_heading_title_case, run in every mode. Flagged at 1+."""
+    hits = _title_case_headings(draft)
+    return {
+        "count": len(hits),
+        "advisory": True,
+        "pass": len(hits) == 0,
+        "hits": [text for text, _ in hits],
+        "examples": hits[:5],
+        "details": f"{len(hits)} heading(s) read as Title Case: {hits[:3]}"
+        if hits
+        else "headings read as sentence case",
+    }
+
+
+def _phrase_hits(draft, patterns):
+    """Matched strings, in document order, across a list of compiled patterns.
+    Sentence-initial patterns can capture leading list or quote markers, so each
+    hit is stripped of surrounding whitespace and marker characters."""
+    hits = []
+    for pattern in patterns:
+        for m in pattern.finditer(draft):
+            hits.append(m.group(0).strip(" \t\n>*-"))
+    return hits
+
+
+def ai_artefacts(draft):
+    """Hard: unambiguous leftovers a finished piece should never carry. Unfilled
+    placeholders, leaked citation and tracking markup, and a model talking about
+    itself in the first person. Pass only at zero. Markdown links, reference-link
+    labels and "As an AI researcher, ..." do not match (see AI_ARTEFACT_RES)."""
+    defined = {m.group(1).strip().lower() for m in REF_LINK_DEF_RE.finditer(draft)}
+    # Collect spans so one artefact matched by two patterns ("Dear [Your Name]")
+    # counts once, and skip any [label] the draft defines as a reference link.
+    spans = []
+    for pattern in AI_ARTEFACT_RES:
+        for m in pattern.finditer(draft):
+            label = re.search(r"\[([^\]\n]+)\]", m.group(0))
+            if label and label.group(1).strip().lower() in defined:
+                continue
+            spans.append((m.start(), m.end(), m.group(0).strip()))
+    hits, last_end = [], -1
+    for start, end, text in sorted(spans):
+        if start < last_end:
+            continue
+        hits.append(text)
+        last_end = end
+    return {
+        "count": len(hits),
+        "pass": len(hits) == 0,
+        "hits": hits,
+        "details": f"{len(hits)} AI artefact(s): {hits[:5]}" if hits else "none",
+    }
+
+
+def _advisory_phrase_check(draft, patterns, label, threshold=1):
+    """Advisory phrase check: flagged once the match count reaches `threshold`."""
+    hits = _phrase_hits(draft, patterns)
+    flagged = len(hits) >= threshold
+    return {
+        "count": len(hits),
+        "threshold": threshold,
+        "pass": not flagged,
+        "advisory": True,
+        "hits": hits,
+        "details": (
+            f"{len(hits)} {label} (flagged at {threshold}+): {hits[:5]}"
+            if hits
+            else f"no {label}"
+        ),
+    }
+
+
+def chatbot_residue(draft):
+    """Advisory, flagged at 1+: the assistant's sign-off, flattery and offers to
+    do more ("I hope this helps", "You're absolutely right"). Plain "let me know"
+    is ordinary human prose and never matches."""
+    return _advisory_phrase_check(draft, CHATBOT_RESIDUE_RES, "chatbot residue phrase(s)")
+
+
+def borrowed_authority(draft):
+    """Advisory, flagged at 1+: claims attributed to unnamed experts, studies or
+    coverage, and identification by source ("the website lists") in place of the
+    fact itself."""
+    return _advisory_phrase_check(
+        draft, BORROWED_AUTHORITY_RES, "borrowed-authority phrase(s)"
+    )
+
+
+def staged_framing(draft):
+    """Advisory, flagged at 2+: signposting a point instead of making it ("the
+    hard part is", "this matters because") and corrective framing ("should be
+    read as X rather than Y"). One is a habit of speech; two or more is the tell."""
+    return _advisory_phrase_check(
+        draft, STAGED_FRAMING_RES, "staged-framing phrase(s)", threshold=2
+    )
+
+
+def phantom_objection(draft):
+    """Advisory, flagged at 2+: rebutting a position nobody took ("I'm not
+    saying", "don't get me wrong", "some might say")."""
+    return _advisory_phrase_check(
+        draft, PHANTOM_OBJECTION_RES, "phantom-objection phrase(s)", threshold=2
+    )
+
+
+def vague_association(draft):
+    """Advisory, flagged at 3+: a link asserted without saying what the link is
+    ("associated with", "in connection with", "connected to")."""
+    return _advisory_phrase_check(
+        draft, [VAGUE_ASSOCIATION_RE], "vague-association phrase(s)", threshold=3
+    )
+
+
+def emoji_markers(draft):
+    """Advisory, flagged at 1+: an emoji or arrow glyph leading a markdown
+    heading or list item. An arrow mid-heading ("v1 → v2") is ordinary notation
+    and does not count."""
+    hits = [m.group(1) for m in EMOJI_HEADING_RE.finditer(draft)]
+    hits += [m.group(1) for m in EMOJI_LIST_RE.finditer(draft)]
+    return {
+        "count": len(hits),
+        "threshold": 1,
+        "pass": len(hits) == 0,
+        "advisory": True,
+        "hits": hits,
+        "details": (
+            f"{len(hits)} emoji or arrow marker(s) in headings or list items: {hits[:5]}"
+            if hits
+            else "no emoji markers"
+        ),
     }
 
 
@@ -1308,6 +1715,10 @@ def structural_tell_count(draft, contrast_hits=None):
     # Cross-sentence reframe: "This isn't X. It's Y."
     if SENTENCE_REFRAME_RE.search(draft):
         hits.append("sentence_reframe")
+
+    # "Despite its X, the Y faces challenges": one hit however many times it recurs.
+    if DESPITE_CHALLENGES_RE.search(draft):
+        hits.append("despite_challenges")
 
     return {
         "count": len(hits),
@@ -1766,6 +2177,7 @@ def all_checks(
     formal=False,
     baseline=None,
     style_guide=None,
+    dash_policy=None,
 ):
     """Run every check. Returns a dict of results.
 
@@ -1780,17 +2192,26 @@ def all_checks(
     CONTRACTION_RES). Omitted by default so every existing caller and eval
     resolves identically; see references/google-style-guide.md and
     skill/references/technical-writing.md for when to pass "google".
+    dash_policy: None (default) or "ban". By default the em dash, spaced en dash
+    and spaced hyphen checks report their counts and flag only overuse, on the
+    advisory rail. "ban" restores the hard checks (any em dash, spaced en dash or
+    spaced hyphen dash fails) for a profile that bans dashes, and wins over
+    google mode's allowance for unspaced em dashes. Under style_guide="google"
+    with no policy the Google rules apply unchanged.
     """
+    mode = _dash_mode(style_guide, dash_policy)  # raises on an unknown policy
     draft = strip_sweep_ignore(draft)
     draft = _strip_code_spans(draft)
     # Scan the five binary-contrast regexes once and share with both views.
     contrast_hits = _binary_contrast_hits(draft)
     results = {
-        "em_dash": em_dash_count(draft, style_guide=style_guide),
+        "em_dash": em_dash_count(draft, style_guide=style_guide, dash_policy=dash_policy),
         "en_dash_non_range": en_dash_count(
-            draft, allow_in_ranges=(style_guide != "google")
+            draft,
+            allow_in_ranges=(style_guide != "google"),
+            advisory=(mode == "advisory"),
         ),
-        "spaced_hyphen_dash": spaced_hyphen_dash(draft),
+        "spaced_hyphen_dash": spaced_hyphen_dash(draft, advisory=(mode == "advisory")),
         "curly_quotes": curly_quote_count(draft, medium=medium),
         "severity_1_slop": severity_1_slop_count(draft),
         "severity_2_3_slop": severity_2_3_slop_count(draft),
@@ -1817,6 +2238,16 @@ def all_checks(
         "burstiness": burstiness(draft),
         "paragraph_shape": paragraph_shape(draft),
         "numbers": number_count(draft),
+        # Residue and sourcing detectors. ai_artefacts is the one hard gate;
+        # every other key below is advisory (see the constants above).
+        "ai_artefacts": ai_artefacts(draft),
+        "chatbot_residue": chatbot_residue(draft),
+        "borrowed_authority": borrowed_authority(draft),
+        "staged_framing": staged_framing(draft),
+        "phantom_objection": phantom_objection(draft),
+        "vague_association": vague_association(draft),
+        "heading_title_case": heading_title_case(draft),
+        "emoji_markers": emoji_markers(draft),
     }
 
     # Inclusive-language baseline: always present, advisory by default,
@@ -1896,22 +2327,47 @@ if __name__ == "__main__":
     import sys
     import json as json_lib
 
-    if len(sys.argv) < 2:
-        print(
-            "Usage: python writing_checks.py <draft_file> [audience_tag] [medium] [formal] [style]"
-        )
+    USAGE = (
+        "Usage: python writing_checks.py <draft_file> [audience_tag] [medium] "
+        "[formal] [style] [--style=google] [--dashes=ban]"
+    )
+    # `--` flags may appear anywhere; strip them out before the positional parse.
+    argv = sys.argv[1:]
+    flags = [a for a in argv if a.startswith("--")]
+    positional = [a for a in argv if not a.startswith("--")]
+    flag_style = ""
+    dash_policy = None
+    for flag in flags:
+        name, _, value = flag.partition("=")
+        if name == "--style" and value in ("", "google"):
+            flag_style = value
+        elif name == "--dashes" and value == "ban":
+            dash_policy = "ban"
+        else:
+            print(f"Unknown or invalid option: {flag}\n{USAGE}", file=sys.stderr)
+            sys.exit(2)
+    if not positional:
+        print(USAGE)
         sys.exit(1)
-    with open(sys.argv[1], "r") as f:
+    with open(positional[0], "r") as f:
         draft = f.read()
-    tag = sys.argv[2] if len(sys.argv) > 2 else "aus"
-    medium = sys.argv[3] if len(sys.argv) > 3 else "plain"
-    formal_arg = sys.argv[4] if len(sys.argv) > 4 else ""
-    style = sys.argv[5] if len(sys.argv) > 5 else ""
+    tag = positional[1] if len(positional) > 1 else "aus"
+    medium = positional[2] if len(positional) > 2 else "plain"
+    formal_arg = positional[3] if len(positional) > 3 else ""
+    style = positional[4] if len(positional) > 4 else ""
     if not style and formal_arg.lower() == "google":
         # A 4-arg invocation with "google" in the formal slot ("... plain
         # google") is almost certainly meant as the style argument, not a
         # formal-channel flag; "google" is never a valid formal value.
         style, formal_arg = "google", ""
+    style = style or flag_style
     formal = formal_arg.lower() in ("formal", "true", "1")
-    results = all_checks(draft, tag, medium=medium, formal=formal, style_guide=style or None)
+    results = all_checks(
+        draft,
+        tag,
+        medium=medium,
+        formal=formal,
+        style_guide=style or None,
+        dash_policy=dash_policy,
+    )
     print(json_lib.dumps(results, indent=2, default=str))

@@ -6,7 +6,7 @@ Apply it whenever you write or edit human-facing prose for the user:
 
 1. Read `skill/SKILL.md` for the workflow.
 2. Read the user's `skill/profile/` (`soul.md`, `voice-fingerprint.md`, `absolute-rules.md`) if it exists; otherwise point them at `docs/getting-started.md`.
-3. Run `python3 skill/evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style]` on substantial drafts. `style` is `google` for documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise.
+3. Run `python3 skill/evals/assertions/writing_checks.py <draft-file> <dialect> [medium] [formal] [style] [--dashes=ban]` on substantial drafts. `style` is `google` for documentation deliverables checked against `skill/references/google-style-guide.md`; omit it otherwise. Add `--dashes=ban` when the profile's absolute rules ban dashes; without it, dash counts are advisory.
 
 The engine (`skill/references/`) is shared; the voice (`skill/profile/`) is the user's. Leave code, config, and quoted material out of the prose sweep.
 

@@ -57,12 +57,14 @@ Humanise defaults to the least invasive mode that can satisfy the request.
 Inspects mechanical and structural risks without pretending that a clean result proves voice quality.
 
 ```sh
-humanise detect <file> [dialect] [medium] [--style=google]
+humanise detect <file> [dialect] [medium] [--style=google] [--dashes=ban]
 ```
 
 The checker is local and requires Python 3. Advisory counts prompt a review. Never treat them as
 targets. Add `--style=google` for READMEs, API/reference docs and other documentation deliverables
 checked against the Google Developer Documentation Style Guide.
+Add `--dashes=ban` when your profile's absolute rules ban dashes; without it, dash counts are advisory
+and flag only overuse.
 
 ## `fingerprint`
 
@@ -95,7 +97,7 @@ behaviour that generalises.
 humanise install --provider=<name> [--global|--project]
 humanise doctor --provider=<name> [--global|--project]
 humanise init [--provider=<name>] [--global|--project]
-humanise detect <file> [dialect] [medium] [--style=google]
+humanise detect <file> [dialect] [medium] [--style=google] [--dashes=ban]
 humanise voiceprint <file>
 humanise voiceprint --build
 humanise voiceprint --status

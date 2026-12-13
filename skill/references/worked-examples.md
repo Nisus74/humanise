@@ -18,41 +18,15 @@ These are organised by the type of fix, not the type of problem, because the sam
 
 ## Em dash rewrites
 
-The em dash (—) and the spaced en dash ( – ) are the most commonly flagged AI punctuation tells. Every em dash can be replaced by a comma, period, semicolon, or colon. The choice depends on the relationship between the clauses.
-
-### Use a comma for parenthetical asides
+Use these when the user's absolute rules ban dashes, or when a draft leans on them (the checker flags overuse). A single natural dash can otherwise stay. Each em dash (—) or spaced en dash ( – ) becomes a comma, full stop, semicolon or colon, depending on how the clauses relate: a comma for an aside, a full stop to split, a semicolon for two closely related clauses, a colon to introduce an explanation.
 
 **Before:** "The report — which took three weeks — is ready."
 **After:** "The report, which took three weeks, is now ready."
 
-**Before:** "At a startup — a 0-to-1 startup — I shipped the ML pipeline."
-**After:** "At a startup, a 0-to-1 startup, I shipped the ML pipeline."
-
-### Use a period to split into two sentences
-
-**Before:** "The challenge wasn't the AI itself — it was sequencing."
-**After:** "The challenge wasn't the AI itself. It was sequencing."
-
-**Before:** "Fintech moves fast, and the stakes are real — regulatory constraints, user trust, and integration complexity all compound."
-**After:** "Fintech moves fast, and the stakes are real. Regulatory constraints, user trust, and integration complexity all compound."
-
-### Use a semicolon for closely related clauses
-
-**Before:** "I rebuilt the pipeline — reducing cycle time from three days to one."
-**After:** "I rebuilt the pipeline; cycle time dropped from three days to one."
-
-**Before:** "The founder wanted customisation — every enterprise client did."
-**After:** "The founder wanted customisation; every enterprise client did."
-
-### Use a colon to introduce an explanation or list
-
 **Before:** "The fix was obvious in hindsight — we'd been watching the wrong dashboard."
 **After:** "The fix was obvious in hindsight: we'd been watching the wrong dashboard."
 
-(Avoid the tempting "Three things mattered: X, Y, and Z" shape here; it fixes the dash and introduces a triple.)
-
-**Before:** "One thing made the difference — sequencing."
-**After:** "One thing made the difference: sequencing."
+If the sentence is built around a theatrical pause, swapping the punctuation keeps the habit. Rewrite the sentence instead (see "The em dash substitutes" in `structural-tells.md`).
 
 ---
 
