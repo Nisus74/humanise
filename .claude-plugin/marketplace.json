@@ -10,7 +10,7 @@
       "name": "humanise",
       "source": "./",
       "description": "An open-source Agent Skill that preserves what you mean and learns how you write from real examples.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "Productivity"
     }
   ]
